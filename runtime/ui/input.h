@@ -7,7 +7,8 @@
 
 enum Action {
     A_UP, A_DOWN, A_LEFT, A_RIGHT, A_CROSS, A_CIRCLE, A_SQUARE, A_TRIANGLE,
-    A_L, A_R, A_START, A_SELECT, A_COUNT
+    A_L, A_R, A_START, A_SELECT,
+    A_STICK_UP, A_STICK_DOWN, A_STICK_LEFT, A_STICK_RIGHT, A_COUNT
 };
 
 enum BindKind {
@@ -54,5 +55,6 @@ void input_save();
 void input_device_added(int index);
 void input_device_removed(SDL_JoystickID id);
 uint32_t input_poll();  // PSP button mask with SOCD applied
+void input_stick(uint8_t *x, uint8_t *y);  // PSP analog stick, 128 = centred
 // Binding capture: returns true and fills `out` once the user presses something.
 bool input_capture(Binding *out);

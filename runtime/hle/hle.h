@@ -51,4 +51,5 @@ void sched_check_events(void);  // timeouts/vblank; may switch threads
 void sched_wake_idle(void);     // from host threads: an event a guest thread may wait for
 Ctx *sched_current_ctx(void);
 void thread_delay(Ctx *c, uint64_t usec, int allow_cb);
+#define VBLANK_US 16683u
 void hle_wait_vblank(Ctx *c, int allow_cb);

@@ -73,20 +73,29 @@ void frontend_run(void);
 void frontend_scanout(uint32_t *out);
 
 extern uint32_t g_buttons;
+extern uint8_t g_analog_x, g_analog_y;
 
-// "START+CROSS" -> PSP button bits
-static uint32_t button_mask(const char *s) {
+// "START+CROSS": hold these PSP buttons; SUP/SDOWN/SLEFT/SRIGHT push the analog stick
+static void hold(const char *s) {
     static const struct { const char *n; uint32_t b; } k[] = {
         {"SELECT", 0x1}, {"START", 0x8}, {"UP", 0x10}, {"RIGHT", 0x20}, {"DOWN", 0x40}, {"LEFT", 0x80},
         {"L", 0x100}, {"R", 0x200}, {"TRIANGLE", 0x1000}, {"CIRCLE", 0x2000}, {"CROSS", 0x4000}, {"SQUARE", 0x8000}};
     uint32_t m = 0;
+    int x = 128, y = 128;
     char buf[128];
     snprintf(buf, sizeof buf, "%s", s);
     char *sp;
-    for (char *t = strtok_r(buf, "+", &sp); t; t = strtok_r(NULL, "+", &sp))
+    for (char *t = strtok_r(buf, "+", &sp); t; t = strtok_r(NULL, "+", &sp)) {
         for (unsigned i = 0; i < sizeof k / sizeof k[0]; i++)
             if (!strcmp(t, k[i].n)) m |= k[i].b;
-    return m;
+        if (!strcmp(t, "SLEFT")) x = 0;
+        if (!strcmp(t, "SRIGHT")) x = 255;
+        if (!strcmp(t, "SUP")) y = 0;
+        if (!strcmp(t, "SDOWN")) y = 255;
+    }
+    g_buttons = m;
+    g_analog_x = (uint8_t)x;
+    g_analog_y = (uint8_t)y;
 }
 
 // INPUT="120:START,120.3:,125:CROSS" sets the held buttons at given guest times.
@@ -98,18 +107,15 @@ void script_tick(void) {
     const char *input = getenv("INPUT");
     if (!input) return;
     double now = (double)hle_time_us() / 1e6;
-    char buf[2048];
-    snprintf(buf, sizeof buf, "%s", input);
-    char *sp;
-    int k = 0;
-    for (char *e = strtok_r(buf, ",", &sp); e; e = strtok_r(NULL, ",", &sp), k++) {
-        if (k < next) continue;
-        const char *colon = strchr(e, ':');
-        if (colon && atof(e) <= now) {
-            g_buttons = button_mask(colon + 1);
-            next = k + 1;
-        }
-        return;
+    const char *e = input;
+    for (int k = 0; k < next && e; k++) e = (e = strchr(e, ',')) ? e + 1 : NULL;
+    if (!e) return;
+    char ev[128];
+    snprintf(ev, sizeof ev, "%.*s", (int)strcspn(e, ","), e);
+    const char *colon = strchr(ev, ':');
+    if (colon && atof(ev) <= now) {
+        hold(colon + 1);
+        next++;
     }
 }
 
@@ -131,6 +137,40 @@ static void save_shot(const char *dir, int n) {
         fwrite(rgb, 1, 3, f);
     }
     fclose(f);
+}
+
+// LIVE=dir: play dir/cmd ("CROSS:0.15,:0.5,UP+CROSS:2" = buttons:seconds) as soon as it appears, then
+// save dir/shot_000.ppm and delete cmd, which tells tools/debug/live.py that it is done.
+static void live_tick(const char *dir) {
+    static char cmd[4096], path[300];
+    static const char *at;
+    static double until;
+    double now = (double)hle_time_us() / 1e6;
+    if (!at) {
+        snprintf(path, sizeof path, "%s/cmd", dir);
+        FILE *f = fopen(path, "rb");
+        if (!f) return;
+        cmd[fread(cmd, 1, sizeof cmd - 1, f)] = 0;
+        fclose(f);
+        at = cmd;
+        until = 0;
+    }
+    if (now < until) return;
+    if (*at) {
+        char ev[128];
+        size_t n = strcspn(at, ",");
+        snprintf(ev, sizeof ev, "%.*s", (int)n, at);
+        at += n + (at[n] == ',');
+        char *colon = strchr(ev, ':');
+        until = now + (colon ? atof(colon + 1) : 0.15);
+        if (colon) *colon = 0;
+        hold(ev);
+        return;
+    }
+    hold("");
+    save_shot(dir, 0);
+    at = NULL;
+    remove(path);
 }
 
 uint8_t *g_mem;
@@ -324,6 +364,7 @@ int main(int argc, char **argv) {
             usleep(10000);
             double now = (double)hle_time_us() / 1e6;
             script_tick();
+            if (getenv("LIVE")) live_tick(getenv("LIVE"));
             int t = (int)now;
             if (t == last_sec) continue;
             last_sec = t;

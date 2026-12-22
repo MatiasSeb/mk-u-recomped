@@ -108,7 +108,6 @@ uint64_t hle_time_us(void) {
     return (uint64_t)t;
 }
 
-#define VBLANK_US 16683u
 static uint64_t vblank_count(void) { return hle_time_us() / VBLANK_US; }
 
 // ---------------------------------------------------------------- objects

@@ -1,5 +1,6 @@
 #include "input.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,12 +12,15 @@ std::vector<Device> g_devices;
 
 static const uint32_t k_psp_bits[A_COUNT] = {
     0x0010, 0x0040, 0x0080, 0x0020, 0x4000, 0x2000, 0x8000, 0x1000, 0x0100, 0x0200, 0x0008, 0x0001,
+    0, 0, 0, 0,  // the stick is not a button: see input_stick
 };
 static const char *k_action_names[A_COUNT] = {
     "Up", "Down", "Left", "Right", "Cross", "Circle", "Square", "Triangle", "L", "R", "Start", "Select",
+    "Stick up", "Stick down", "Stick left", "Stick right",
 };
 static const char *k_action_keys[A_COUNT] = {
     "up", "down", "left", "right", "cross", "circle", "square", "triangle", "l", "r", "start", "select",
+    "stick_up", "stick_down", "stick_left", "stick_right",
 };
 
 const char *action_name(int a) { return k_action_names[a]; }
@@ -51,10 +55,10 @@ static Binding pad_axis(SDL_GameControllerAxis a, int dir) { return Binding{B_PA
 // (device "*" = every controller SDL knows the layout of).
 void input_defaults() {
     InputConfig c;
-    c.binds[A_UP] = {key(SDL_SCANCODE_UP), pad(SDL_CONTROLLER_BUTTON_DPAD_UP), pad_axis(SDL_CONTROLLER_AXIS_LEFTY, -1)};
-    c.binds[A_DOWN] = {key(SDL_SCANCODE_DOWN), pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN), pad_axis(SDL_CONTROLLER_AXIS_LEFTY, 1)};
-    c.binds[A_LEFT] = {key(SDL_SCANCODE_LEFT), pad(SDL_CONTROLLER_BUTTON_DPAD_LEFT), pad_axis(SDL_CONTROLLER_AXIS_LEFTX, -1)};
-    c.binds[A_RIGHT] = {key(SDL_SCANCODE_RIGHT), pad(SDL_CONTROLLER_BUTTON_DPAD_RIGHT), pad_axis(SDL_CONTROLLER_AXIS_LEFTX, 1)};
+    c.binds[A_UP] = {key(SDL_SCANCODE_UP), pad(SDL_CONTROLLER_BUTTON_DPAD_UP)};
+    c.binds[A_DOWN] = {key(SDL_SCANCODE_DOWN), pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN)};
+    c.binds[A_LEFT] = {key(SDL_SCANCODE_LEFT), pad(SDL_CONTROLLER_BUTTON_DPAD_LEFT)};
+    c.binds[A_RIGHT] = {key(SDL_SCANCODE_RIGHT), pad(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)};
     c.binds[A_CROSS] = {key(SDL_SCANCODE_X), pad(SDL_CONTROLLER_BUTTON_A)};
     c.binds[A_CIRCLE] = {key(SDL_SCANCODE_C), pad(SDL_CONTROLLER_BUTTON_B)};
     c.binds[A_SQUARE] = {key(SDL_SCANCODE_Z), pad(SDL_CONTROLLER_BUTTON_X)};
@@ -63,6 +67,11 @@ void input_defaults() {
     c.binds[A_R] = {key(SDL_SCANCODE_W), pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER), pad_axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 1)};
     c.binds[A_START] = {key(SDL_SCANCODE_RETURN), pad(SDL_CONTROLLER_BUTTON_START)};
     c.binds[A_SELECT] = {key(SDL_SCANCODE_SPACE), pad(SDL_CONTROLLER_BUTTON_BACK)};
+    // Konquest walks with the stick and moves the camera with the D-pad, so they must stay apart
+    c.binds[A_STICK_UP] = {key(SDL_SCANCODE_I), pad_axis(SDL_CONTROLLER_AXIS_LEFTY, -1)};
+    c.binds[A_STICK_DOWN] = {key(SDL_SCANCODE_K), pad_axis(SDL_CONTROLLER_AXIS_LEFTY, 1)};
+    c.binds[A_STICK_LEFT] = {key(SDL_SCANCODE_J), pad_axis(SDL_CONTROLLER_AXIS_LEFTX, -1)};
+    c.binds[A_STICK_RIGHT] = {key(SDL_SCANCODE_L), pad_axis(SDL_CONTROLLER_AXIS_LEFTX, 1)};
     g_input = c;
 }
 
@@ -142,38 +151,50 @@ static bool device_allowed(const std::string &guid) {
     return a == "any" || a == guid;
 }
 
-// Is binding `b` held on device `d`?
-static bool held_on(const Binding &b, const Device &d) {
+// How far past the deadzone an axis is pushed towards `dir`: 0 .. 1
+static float axis_amount(int v, int dir) {
     int dz = g_input.axis_deadzone;
+    return std::clamp((float)(v * dir - dz) / (float)(32767 - dz), 0.f, 1.f);
+}
+
+// How far is binding `b` pressed on device `d`? Buttons give 0 or 1.
+static float amount_on(const Binding &b, const Device &d) {
     switch (b.kind) {
-    case B_PAD_BUTTON: return d.pad && SDL_GameControllerGetButton(d.pad, (SDL_GameControllerButton)b.code);
-    case B_PAD_AXIS: {
-        if (!d.pad) return false;
-        int v = SDL_GameControllerGetAxis(d.pad, (SDL_GameControllerAxis)b.code);
-        return b.dir > 0 ? v > dz : v < -dz;
-    }
-    case B_JOY_BUTTON: return SDL_JoystickGetButton(d.joy, b.code) != 0;
-    case B_JOY_AXIS: {
-        int v = SDL_JoystickGetAxis(d.joy, b.code);
-        return b.dir > 0 ? v > dz : v < -dz;
-    }
-    case B_JOY_HAT: return (SDL_JoystickGetHat(d.joy, b.code) & b.dir) != 0;
-    default: return false;
+    case B_PAD_BUTTON: return d.pad && SDL_GameControllerGetButton(d.pad, (SDL_GameControllerButton)b.code) ? 1.f : 0.f;
+    case B_PAD_AXIS: return d.pad ? axis_amount(SDL_GameControllerGetAxis(d.pad, (SDL_GameControllerAxis)b.code), b.dir) : 0.f;
+    case B_JOY_BUTTON: return SDL_JoystickGetButton(d.joy, b.code) ? 1.f : 0.f;
+    case B_JOY_AXIS: return axis_amount(SDL_JoystickGetAxis(d.joy, b.code), b.dir);
+    case B_JOY_HAT: return SDL_JoystickGetHat(d.joy, b.code) & b.dir ? 1.f : 0.f;
+    default: return 0.f;
     }
 }
 
-static bool held(const Binding &b) {
+static float amount(const Binding &b) {
     if (b.kind == B_KEY) {
-        if (!device_allowed("keyboard") && g_input.active_device != "any") return false;
+        if (!device_allowed("keyboard") && g_input.active_device != "any") return 0.f;
         const Uint8 *ks = SDL_GetKeyboardState(nullptr);
-        return ks[b.code] != 0;
+        return ks[b.code] ? 1.f : 0.f;
     }
+    float most = 0.f;
     for (const Device &d : g_devices) {
         if (!device_allowed(d.guid)) continue;
         if (b.device != "*" && b.device != d.guid) continue;
-        if (held_on(b, d)) return true;
+        most = std::max(most, amount_on(b, d));
     }
-    return false;
+    return most;
+}
+
+static float action_amount(int a) {
+    float most = 0.f;
+    for (const Binding &b : g_input.binds[a]) most = std::max(most, amount(b));
+    return most;
+}
+
+void input_stick(uint8_t *x, uint8_t *y) {
+    float dx = action_amount(A_STICK_RIGHT) - action_amount(A_STICK_LEFT);
+    float dy = action_amount(A_STICK_DOWN) - action_amount(A_STICK_UP);
+    *x = (uint8_t)std::clamp(128.f + dx * 128.f, 0.f, 255.f);
+    *y = (uint8_t)std::clamp(128.f + dy * 128.f, 0.f, 255.f);
 }
 
 // SOCD resolution for one axis. `first`/`second` are the two opposite
@@ -201,11 +222,7 @@ static void socd(Socd mode, bool *a, bool *b, int *order, bool b_is_up) {
 
 uint32_t input_poll() {
     bool on[A_COUNT];
-    for (int a = 0; a < A_COUNT; a++) {
-        on[a] = false;
-        for (const Binding &b : g_input.binds[a])
-            if (held(b)) { on[a] = true; break; }
-    }
+    for (int a = 0; a < A_COUNT; a++) on[a] = action_amount(a) > 0.f;
     static int order_lr, order_ud;
     socd(g_input.socd_lr == SOCD_UP_WINS ? SOCD_NEUTRAL : g_input.socd_lr, &on[A_LEFT], &on[A_RIGHT], &order_lr, false);
     socd(g_input.socd_ud, &on[A_DOWN], &on[A_UP], &order_ud, true);

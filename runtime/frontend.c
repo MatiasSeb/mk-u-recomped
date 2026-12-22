@@ -31,10 +31,12 @@
 #endif
 
 extern uint32_t g_buttons;
+extern uint8_t g_analog_x, g_analog_y;
 
 void ui_init(SDL_Window *win, SDL_Renderer *ren, int gles);
 int ui_event(SDL_Event *e);
 uint32_t ui_input_mask(void);
+void ui_input_stick(uint8_t *x, uint8_t *y);
 void ui_draw(void);
 
 // Convert the displayed framebuffer to ABGR8888 (byte order R,G,B,A).
@@ -144,7 +146,10 @@ static void frame(void) {
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) exit(0);
 #endif
     }
-    if (!getenv("INPUT")) g_buttons = ui_input_mask();
+    if (!getenv("INPUT")) {
+        g_buttons = ui_input_mask();
+        ui_input_stick(&g_analog_x, &g_analog_y);
+    }
 
     // letterbox the 480x272 picture into the window
     int ww, wh;

@@ -85,6 +85,11 @@ int ui_event(SDL_Event *e) {
 
 uint32_t ui_input_mask(void) { return g_open ? 0 : input_poll() | touch_mask(); }
 
+void ui_input_stick(uint8_t *x, uint8_t *y) {
+    if (g_open) *x = *y = 128;
+    else input_stick(x, y);
+}
+
 }  // extern "C"
 
 static const char *k_socd_names[] = {"Last input wins", "Neutral", "First input wins", "Up wins (hitbox)", "Off"};
@@ -187,15 +192,18 @@ static void input_tab() {
 
     // live test: what the game would receive right now
     uint32_t mask = input_poll();
-    static const uint32_t bits[A_COUNT] = {0x10, 0x40, 0x80, 0x20, 0x4000, 0x2000, 0x8000, 0x1000, 0x100, 0x200, 0x8, 0x1};
+    static const uint32_t bits[] = {0x10, 0x40, 0x80, 0x20, 0x4000, 0x2000, 0x8000, 0x1000, 0x100, 0x200, 0x8, 0x1};
+    uint8_t sx, sy;
+    input_stick(&sx, &sy);
     ImGui::Text("Test:");
-    for (int a = 0; a < A_COUNT; a++) {
+    for (int a = 0; a < A_STICK_UP; a++) {
         ImGui::SameLine();
         bool on = (mask & bits[a]) != 0;
         if (on) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, 0.85f, 0.2f, 1.f));
         ImGui::TextUnformatted(action_name(a));
         if (on) ImGui::PopStyleColor();
     }
+    ImGui::Text("Stick: %d, %d", sx - 128, sy - 128);
     ImGui::Separator();
 
     if (ImGui::BeginTable("binds", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) {

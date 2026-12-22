@@ -43,13 +43,16 @@ if [ ! -f third_party/ffmpeg/native/lib/libavcodec.a ]; then
 fi
 
 # 4. tests (no game needed), then the game
-cmake -S tests -B build/tests -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release >/dev/null
+SDL2_DIR=$(cygpath -m "$ROOT/third_party/sdl2/SDL2-$SDL/x86_64-w64-mingw32/lib/cmake/SDL2")
+cmake -S tests -B build/tests -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_BUILD_TYPE=Release -DSDL2_DIR="$SDL2_DIR" >/dev/null
 ninja -C build/tests
 build/tests/test_interp.exe  # run directly: the toolchain ships no ctest
 build/tests/test_coro.exe
+build/tests/test_input.exe
 (cd build/tests && ./test_savedata.exe)  # writes to ms0/ in the current folder
 cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE=-O2 \
   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-  -DSDL2_DIR="$(cygpath -m "$ROOT/third_party/sdl2/SDL2-$SDL/x86_64-w64-mingw32/lib/cmake/SDL2")" >/dev/null
+  -DSDL2_DIR="$SDL2_DIR" >/dev/null
 ninja -C build/native
 echo "ready: build/native/mku.exe build/gen/image.bin <game.iso>"

@@ -15,19 +15,27 @@ void sceDisplaySetMode(Ctx *c) { RET(0); }
 uint32_t g_frames_presented;
 
 void sceDisplaySetFrameBuf(Ctx *c) {
-    g_frames_presented++;
     gpu_tex_invalidate();
+    int flip = ARG(0) && ARG(0) != g_display.fb_addr;
     if (ARG(0)) {
         g_display.fb_addr = ARG(0);
         g_display.stride = ARG(1);
         g_display.format = ARG(2);
+    }
+    // The real call never blocks, but menus and Konquest advance 1/60 s per frame without waiting for
+    // anything: the PSP was too slow to exceed 60 fps, a PC runs them ten times too fast.
+    static uint64_t last_flip;
+    if (flip) {
+        g_frames_presented++;
+        while (hle_time_us() / VBLANK_US == last_flip) hle_wait_vblank(c, 0);
+        last_flip = hle_time_us() / VBLANK_US;
     }
     RET(0);
 }
 
 void sceDisplayWaitVblankStart(Ctx *c) { hle_wait_vblank(c, 0); }
 void sceDisplayWaitVblankStartCB(Ctx *c) { hle_wait_vblank(c, 1); }
-void sceDisplayGetVcount(Ctx *c) { RET((uint32_t)(hle_time_us() / 16683u)); }
+void sceDisplayGetVcount(Ctx *c) { RET((uint32_t)(hle_time_us() / VBLANK_US)); }
 
 void sceDisplayGetFramePerSec(Ctx *c) { c->f[0].f = 59.940059f; }
 void sceDisplayGetFrameBuf(Ctx *c) {
