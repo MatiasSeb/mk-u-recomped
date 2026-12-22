@@ -166,10 +166,11 @@ static const char *parse_path(const char *p, int *dev, char *tmp, size_t tmpsz) 
         snprintf(tmp, tmpsz, "%s/%s", g_cwd, p);
         return tmp;
     }
-    if (!strncmp(p, "disc0:", 6) || !strncmp(p, "umd0:", 5) || !strncmp(p, "umd1:", 5) ||
-        !strncmp(p, "isofs0:", 7))
+    // device names are not case-sensitive (MK: Unchained checks its save through "MS0:")
+    if (!strncasecmp(p, "disc0:", 6) || !strncasecmp(p, "umd0:", 5) || !strncasecmp(p, "umd1:", 5) ||
+        !strncasecmp(p, "isofs0:", 7))
         *dev = DEV_DISC;
-    else if (!strncmp(p, "ms0:", 4) || !strncmp(p, "fatms0:", 7))
+    else if (!strncasecmp(p, "ms0:", 4) || !strncasecmp(p, "fatms0:", 7))
         *dev = DEV_MS;
     else
         *dev = DEV_OTHER;
@@ -205,7 +206,7 @@ static int32_t do_open(uint32_t path_ptr, uint32_t flags) {
     if (dev == DEV_DISC) {
         uint32_t lba, size;
         IsoEntry e;
-        if (!*p && !strncmp((const char *)host(path_ptr), "umd", 3)) {  // the whole disc as a block device
+        if (!*p && !strncasecmp((const char *)host(path_ptr), "umd", 3)) {  // the whole disc as a block device
             iso_load_root();
             fseeko(g_iso, 0, SEEK_END);
             int fd = fd_alloc();

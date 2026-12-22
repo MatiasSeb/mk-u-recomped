@@ -25,6 +25,8 @@ las partidas quedan en `ms0/` del directorio actual. F1 abre los ajustes.
 - `runtime/win/`: capa de compatibilidad con Windows.
 - HLE: dispositivo crudo `umd0:` (en sectores), `waitType` real en `sceKernelReferThreadStatus`
   (lo exige la librería de sonido 989snd).
+- Guardado: el juego no vuelve a consultar el diálogo tras cerrarlo, así que `InitStart` acepta uno
+  ya cerrado; las partidas se escriben aparte y se renombran, y un fallo de disco se informa al juego.
 
 `coro.c` solo existe para Windows; la versión web y las demás plataformas de tkdr-recomp no
 sirven con este juego.
@@ -36,9 +38,11 @@ sirven con este juego.
 - `test_interp`: compara el intérprete con lo que genera `recomp/emit.py` para las mismas
   instrucciones, y con resultados escritos a mano. El generador falla si el emisor soporta una
   instrucción sin caso de prueba. La VFPU queda fuera: ambos lados usan `vfpu_exec`.
+- `test_savedata`: guardar, cargar, sobrescribir, borrar y fallos de escritura, en una carpeta real.
 - `test_coro`: yields anidados, muerte de procs, fugas de memoria, `longjmp` y usos inválidos.
 
-`tools/debug/go.sh <nombre> <segundos> INPUT="..."` hace una corrida sin ventana con capturas.
+`tools/debug/go.sh <nombre> <segundos> INPUT="..."` hace una corrida sin ventana con
+capturas. Cada nombre usa su propia `ms0`, así que no toca las partidas del jugador (`run/ms0`).
 
 ## Notas
 

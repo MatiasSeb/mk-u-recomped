@@ -47,6 +47,7 @@ cmake -S tests -B build/tests -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TY
 ninja -C build/tests
 build/tests/test_interp.exe  # run directly: the toolchain ships no ctest
 build/tests/test_coro.exe
+(cd build/tests && ./test_savedata.exe)  # writes to ms0/ in the current folder
 cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE=-O2 \
   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
   -DSDL2_DIR="$(cygpath -m "$ROOT/third_party/sdl2/SDL2-$SDL/x86_64-w64-mingw32/lib/cmake/SDL2")" >/dev/null

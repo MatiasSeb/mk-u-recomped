@@ -1,11 +1,16 @@
 // sceUtility dialogs: savedata (stored unencrypted under ms0/PSP/SAVEDATA),
 // message dialogs (auto-confirmed, text logged), network dialogs (cancelled).
+#include <errno.h>
 #include <stdlib.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "hle.h"
+
+#ifndef _WIN32
+#define replace_file rename
+#endif
 
 enum { ST_NONE = 0, ST_INIT = 1, ST_VISIBLE = 2, ST_QUIT = 3, ST_FINISHED = 4 };
 
@@ -22,10 +27,18 @@ static int dialog_status(Dialog *d) {
     return s;
 }
 
+// A game may stop polling once it has called ShutdownStart (MK: Unchained does), so a dialog
+// that is only waiting to be polled back to NONE does not block the next one.
+static int dialog_busy(const Dialog *d) { return d->status != ST_NONE && d->status != ST_FINISHED; }
+
 // ---------------------------------------------------------------- savedata
 
 #define SD_ERR_LOAD_NO_DATA 0x80110307u
 #define SD_ERR_LOAD_NO_MS 0x80110301u
+#define SD_ERR_SAVE_ACCESS 0x80110385u
+#define SD_ERR_RW_ACCESS 0x80110325u
+
+#define TMP_SUFFIX ".tmp"
 
 static Dialog g_save;
 
@@ -78,14 +91,23 @@ static void mkdirs(const char *path) {
     mkdir(tmp, 0755);
 }
 
-static void write_blob(const char *dir, const char *name, uint32_t ptr, uint32_t size) {
-    if (!ptr || !size) return;
-    char path[320];
+// Written aside and renamed over the old file: closing the window or a full disk in the middle
+// of an autosave leaves the previous save intact. Returns 0 on success.
+static int write_blob(const char *dir, const char *name, const void *data, size_t size) {
+    char path[320], tmp[330];
     snprintf(path, sizeof path, "%s/%s", dir, name);
-    FILE *f = fopen(path, "wb");
-    if (!f) return;
-    fwrite(host(ptr), 1, size, f);
-    fclose(f);
+    snprintf(tmp, sizeof tmp, "%s" TMP_SUFFIX, path);
+    FILE *f = fopen(tmp, "wb");
+    int ok = f && fwrite(data, 1, size, f) == size && !fflush(f) && !fsync(fileno(f));
+    if (f && fclose(f)) ok = 0;
+    if (ok && !replace_file(tmp, path)) return 0;
+    fprintf(stderr, "savedata: cannot write %s: %s\n", path, strerror(errno));
+    unlink(tmp);
+    return -1;
+}
+
+static int write_guest(const char *dir, const char *name, uint32_t ptr, uint32_t size) {
+    return ptr && size ? write_blob(dir, name, host(ptr), size) : 0;
 }
 
 void web_persist(void);  // flush ms0 to IndexedDB (no-op natively)
@@ -95,18 +117,16 @@ static uint32_t do_save(uint32_t p) {
     save_dir(p, first_save_name(p), dir, sizeof dir);
     memcpy(file, host(p + 0x64), 13);
     mkdirs(dir);
-    write_blob(dir, file, mem_r32(p + 0x74), mem_r32(p + 0x7C));
-    write_blob(dir, "SFOPARAM.BIN", p + 0x80, 0x504);  // stands in for PARAM.SFO
-    write_blob(dir, "ICON0.PNG", mem_r32(p + 0x584), mem_r32(p + 0x584 + 8));
-    write_blob(dir, "PIC1.PNG", mem_r32(p + 0x5A4), mem_r32(p + 0x5A4 + 8));
-    // titles, so a human can tell saves apart
-    char meta[320];
-    snprintf(meta, sizeof meta, "%s/TITLE.TXT", dir);
-    FILE *f = fopen(meta, "wb");
-    if (f) {
-        fprintf(f, "%s\n%s\n%s\n", (char *)host(p + 0x80), (char *)host(p + 0x100), (char *)host(p + 0x180));
-        fclose(f);
-    }
+    char title[0x504 + 8];  // so a human can tell saves apart
+    int n = snprintf(title, sizeof title, "%.127s\n%.127s\n%.1023s\n", (char *)host(p + 0x80), (char *)host(p + 0x100),
+                     (char *)host(p + 0x180));
+    // the data goes last: if anything before it fails, the old save is still whole
+    if (write_guest(dir, "SFOPARAM.BIN", p + 0x80, 0x504) ||  // stands in for PARAM.SFO
+        write_guest(dir, "ICON0.PNG", mem_r32(p + 0x584), mem_r32(p + 0x584 + 8)) ||
+        write_guest(dir, "PIC1.PNG", mem_r32(p + 0x5A4), mem_r32(p + 0x5A4 + 8)) ||
+        write_blob(dir, "TITLE.TXT", title, (size_t)n) ||
+        write_guest(dir, file, mem_r32(p + 0x74), mem_r32(p + 0x7C)))
+        return mem_r32(p + 0x30) < 13 ? SD_ERR_SAVE_ACCESS : SD_ERR_RW_ACCESS;
     web_persist();
     return 0;
 }
@@ -167,7 +187,7 @@ static uint32_t do_files(uint32_t p) {
     DIR *d = opendir(dir);
     struct dirent *de;
     while (d && (de = readdir(d))) {
-        if (de->d_name[0] == '.' || !strcmp(de->d_name, "TITLE.TXT")) continue;
+        if (de->d_name[0] == '.' || !strcmp(de->d_name, "TITLE.TXT") || strstr(de->d_name, TMP_SUFFIX)) continue;
         int system = !strcmp(de->d_name, "PARAM.SFO") || !strcmp(de->d_name, "SFOPARAM.BIN") || !strncmp(de->d_name, "ICON", 4) ||
                      !strncmp(de->d_name, "PIC", 3) || !strncmp(de->d_name, "SND", 3);
         // the game's own data files are written "secure" (encrypted) on a PSP
@@ -248,7 +268,7 @@ static void savedata_run(uint32_t p) {
 }
 
 void sceUtilitySavedataInitStart(Ctx *c) {
-    if (g_save.status != ST_NONE) { RET(0x80110001u); return; }
+    if (dialog_busy(&g_save)) { RET(0x80110001u); return; }
     g_save.param = ARG(0);
     g_save.status = ST_INIT;
     savedata_run(ARG(0));
@@ -270,7 +290,7 @@ static Dialog g_msg;
 
 void sceUtilityMsgDialogInitStart(Ctx *c) {
     uint32_t p = ARG(0);
-    if (g_msg.status != ST_NONE) { RET(0x80110001u); return; }
+    if (dialog_busy(&g_msg)) { RET(0x80110001u); return; }
     g_msg.param = p;
     g_msg.status = ST_INIT;
     uint32_t mode = mem_r32(p + 0x34);
