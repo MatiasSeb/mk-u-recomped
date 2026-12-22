@@ -1,6 +1,16 @@
 {
+ "InterruptManager": {
+  "0xCA04A2B9": "sceKernelRegisterSubIntrHandler",
+  "0xD61E6961": "sceKernelReleaseSubIntrHandler",
+  "0xFB8E22EC": "sceKernelEnableSubIntr"
+ },
  "IoFileMgrForUser": {
   "0x06A70004": "sceIoMkdir",
+  "0x109F50BC": "sceIoOpen",
+  "0x1117C65F": "sceIoRmdir",
+  "0x27EB27B8": "sceIoLseek",
+  "0x3251EA56": "sceIoPollAsync",
+  "0x35DBD746": "sceIoWaitAsyncCB",
   "0x42EC03AC": "sceIoWrite",
   "0x54F5FB11": "sceIoDevctl",
   "0x55F4717D": "sceIoChdir",
@@ -11,22 +21,21 @@
   "0x89AA9906": "sceIoOpenAsync",
   "0xA0B5A7C2": "sceIoReadAsync",
   "0xACE946E8": "sceIoGetstat",
+  "0xB293727F": "sceIoChangeAsyncPriority",
   "0xB29DDF9C": "sceIoDopen",
   "0xB8A740F4": "sceIoChstat",
   "0xE23EEC33": "sceIoWaitAsync",
   "0xE3EB004C": "sceIoDread",
   "0xEB092469": "sceIoDclose",
   "0xF27A9C51": "sceIoRemove",
-  "0xFF5940B6": "sceIoCloseAsync",
-  "0x109F50BC": "sceIoOpen",
-  "0x1117C65F": "sceIoRmdir",
-  "0x27EB27B8": "sceIoLseek",
-  "0x3251EA56": "sceIoPollAsync",
-  "0x35DBD746": "sceIoWaitAsyncCB"
+  "0xFF5940B6": "sceIoCloseAsync"
  },
  "Kernel_Library": {
   "0x092968F4": "sceKernelCpuSuspendIntr",
-  "0x5F10D406": "sceKernelCpuResumeIntr"
+  "0x3B84732D": "sceKernelCpuResumeIntrWithSync",
+  "0x47A0B729": "sceKernelIsCpuIntrSuspended",
+  "0x5F10D406": "sceKernelCpuResumeIntr",
+  "0xB55249D2": "sceKernelIsCpuIntrEnable"
  },
  "LoadExecForUser": {
   "0x05572A5F": "sceKernelExitGame",
@@ -34,12 +43,13 @@
  },
  "ModuleMgrForUser": {
   "0x2E0911AA": "sceKernelUnloadModule",
-  "0xD675EBB8": "sceKernelSelfStopUnloadModule",
-  "0xD8B73127": "sceKernelGetModuleIdByAddress",
-  "0xF0A26395": "sceKernelGetModuleId",
+  "0x311C87FB": "sceKernelStopUnloadSelfModuleWithStatus",
   "0x50F0C1EC": "sceKernelStartModule",
   "0x977DE386": "sceKernelLoadModule",
-  "0xD1FF982A": "sceKernelStopModule"
+  "0xD1FF982A": "sceKernelStopModule",
+  "0xD675EBB8": "sceKernelSelfStopUnloadModule",
+  "0xD8B73127": "sceKernelGetModuleIdByAddress",
+  "0xF0A26395": "sceKernelGetModuleId"
  },
  "StdioForUser": {
   "0x172D316E": "sceKernelStdin",
@@ -51,27 +61,25 @@
   "0x237DBD4F": "sceKernelAllocPartitionMemory",
   "0x7591C7DB": "sceKernelSetCompiledSdkVersion",
   "0x9D9A5BA1": "sceKernelGetBlockHeadAddr",
+  "0xA291F107": "sceKernelMaxFreeMemSize",
   "0xB6D61D02": "sceKernelFreePartitionMemory",
-  "0xF77D77CB": "sceKernelSetCompilerVersion"
+  "0xF77D77CB": "sceKernelSetCompilerVersion",
+  "0xF919F628": "sceKernelTotalFreeMemSize"
  },
  "ThreadManForUser": {
-  "0xD59EAD2F": "sceKernelWakeupThread",
-  "0xD6DA4BA1": "sceKernelCreateSema",
-  "0xDB738F35": "sceKernelGetSystemTime",
-  "0xE1619D7C": "sceKernelSysClock2USecWide",
+  "0x110DEC9A": "sceKernelUSec2SysClock",
+  "0x17C1684E": "sceKernelReferThreadStatus",
+  "0x1FB15A32": "sceKernelSetEventFlag",
   "0x278C0DF5": "sceKernelWaitThreadEnd",
-  "0xE81CAF8F": "sceKernelCreateCallback",
-  "0xEA748E31": "sceKernelChangeCurrentThreadAttr",
-  "0xED1410E0": "sceKernelDeleteFpl",
-  "0xEDBA5844": "sceKernelDeleteCallback",
-  "0xEF9E4C70": "sceKernelDeleteEventFlag",
-  "0xF475845D": "sceKernelStartThread",
-  "0xF6414A71": "sceKernelFreeFpl",
+  "0x27E22EC2": "sceKernelResumeDispatchThread",
   "0x28B6489C": "sceKernelDeleteSema",
   "0x293B45B8": "sceKernelGetThreadId",
+  "0x349D6D6C": "sceKernelCheckCallback",
   "0x369ED59D": "sceKernelGetSystemTimeLow",
   "0x383F7BCC": "sceKernelTerminateDeleteThread",
+  "0x3AD58B8C": "sceKernelSuspendDispatchThread",
   "0x3F53E640": "sceKernelSignalSema",
+  "0x402FCF22": "sceKernelWaitEventFlag",
   "0x446D8DE6": "sceKernelCreateThread",
   "0x4E3A1105": "sceKernelWaitSema",
   "0x55C20A00": "sceKernelCreateEventFlag",
@@ -81,43 +89,62 @@
   "0x68DA9E36": "sceKernelDelayThreadCB",
   "0x6D212BAC": "sceKernelWaitSemaCB",
   "0x71BC9871": "sceKernelChangeThreadPriority",
+  "0x75156E8F": "sceKernelResumeThread",
   "0x809CE29B": "sceKernelExitDeleteThread",
   "0x812346E4": "sceKernelClearEventFlag",
-  "0x17C1684E": "sceKernelReferThreadStatus",
+  "0x82826F70": "sceKernelSleepThreadCB",
   "0x82BC5777": "sceKernelGetSystemTimeWide",
   "0x840E8133": "sceKernelWaitThreadEndCB",
+  "0x912354A7": "sceKernelRotateThreadReadyQueue",
   "0x94AA61EE": "sceKernelGetThreadCurrentPriority",
+  "0x9944F31F": "sceKernelSuspendThread",
   "0x9ACE131E": "sceKernelSleepThread",
   "0x9FA03CD3": "sceKernelDeleteThread",
   "0xA66B0120": "sceKernelReferEventFlagStatus",
   "0xAA73C935": "sceKernelExitThread",
   "0xBA6B92E2": "sceKernelSysClock2USec",
-  "0x1FB15A32": "sceKernelSetEventFlag",
   "0xC07BB470": "sceKernelCreateFpl",
   "0xC8CD158C": "sceKernelUSec2SysClockWide",
-  "0xCEADEB47": "sceKernelDelayThread"
+  "0xCEADEB47": "sceKernelDelayThread",
+  "0xD59EAD2F": "sceKernelWakeupThread",
+  "0xD6DA4BA1": "sceKernelCreateSema",
+  "0xDB738F35": "sceKernelGetSystemTime",
+  "0xE1619D7C": "sceKernelSysClock2USecWide",
+  "0xE81CAF8F": "sceKernelCreateCallback",
+  "0xEA748E31": "sceKernelChangeCurrentThreadAttr",
+  "0xED1410E0": "sceKernelDeleteFpl",
+  "0xEDBA5844": "sceKernelDeleteCallback",
+  "0xEF9E4C70": "sceKernelDeleteEventFlag",
+  "0xF475845D": "sceKernelStartThread",
+  "0xF6414A71": "sceKernelFreeFpl",
+  "0xFCCFAD26": "sceKernelCancelWakeupThread"
  },
  "UtilsForUser": {
+  "0x27CC57F0": "sceKernelLibcTime",
+  "0x34B9FA9E": "sceKernelDcacheWritebackInvalidateRange",
+  "0x37FB5C42": "sceKernelGetGPI",
+  "0x3EE30821": "sceKernelDcacheWritebackRange",
   "0x6AD345D7": "sceKernelSetGPO",
   "0x71EC4271": "sceKernelLibcGettimeofday",
   "0x79D1C3FA": "sceKernelDcacheWritebackAll",
   "0x91E4F6A7": "sceKernelLibcClock",
-  "0xBFA98062": "sceKernelDcacheInvalidateRange",
-  "0x27CC57F0": "sceKernelLibcTime",
-  "0x34B9FA9E": "sceKernelDcacheWritebackInvalidateRange",
-  "0x37FB5C42": "sceKernelGetGPI",
-  "0x3EE30821": "sceKernelDcacheWritebackRange"
+  "0xB435DEC5": "sceKernelDcacheWritebackInvalidateAll",
+  "0xBFA98062": "sceKernelDcacheInvalidateRange"
  },
  "sceAtrac3plus": {
+  "0x36FAABFB": "sceAtracGetNextSample",
   "0x5D268707": "sceAtracGetStreamDataInfo",
   "0x61EB33F5": "sceAtracReleaseAtracID",
   "0x644E5607": "sceAtracResetPlayPosition",
   "0x6A8C3CD5": "sceAtracDecodeData",
   "0x7A20E7AF": "sceAtracSetDataAndGetID",
   "0x7DB31251": "sceAtracAddStreamData",
+  "0x83E85EA0": "sceAtracGetSecondBufferInfo",
   "0x868120B5": "sceAtracSetLoopNum",
   "0x9AE849A7": "sceAtracGetRemainFrame",
-  "0xE23E3A35": "sceAtracGetNextDecodePosition"
+  "0xA2BBA8BE": "sceAtracGetSoundSample",
+  "0xE23E3A35": "sceAtracGetNextDecodePosition",
+  "0xE88F759B": "sceAtracGetInternalErrorInfo"
  },
  "sceAudio": {
   "0x136CAF51": "sceAudioOutputBlocking",
@@ -140,17 +167,29 @@
   "0x289D82FE": "sceDisplaySetFrameBuf",
   "0x46F186C3": "sceDisplayWaitVblankStartCB",
   "0x984C27E7": "sceDisplayWaitVblankStart",
-  "0x9C6EAAD7": "sceDisplayGetVcount"
+  "0x9C6EAAD7": "sceDisplayGetVcount",
+  "0xDBA6C4C4": "sceDisplayGetFramePerSec",
+  "0xEEDA2E54": "sceDisplayGetFrameBuf"
  },
  "sceDmac": {
   "0x617F3FE6": "sceDmacMemcpy"
  },
  "sceGe_user": {
   "0x03444EB4": "sceGeListSync",
+  "0x05DB22CE": "sceGeUnsetCallback",
+  "0x0BF608FB": "sceGeRestoreContext",
+  "0x1C0D95A6": "sceGeListEnQueueHead",
   "0x1F6752AD": "sceGeEdramGetSize",
+  "0x438A385A": "sceGeSaveContext",
+  "0x4C06E472": "sceGeContinue",
+  "0x57C8945B": "sceGeGetMtx",
   "0xA4FC06A4": "sceGeSetCallback",
   "0xAB49E76A": "sceGeListEnQueue",
   "0xB287BD61": "sceGeDrawSync",
+  "0xB448EC0D": "sceGeBreak",
+  "0xB77905EA": "sceGeEdramSetAddrTranslation",
+  "0xDC93CFEF": "sceGeGetCmd",
+  "0xE0D68148": "sceGeListUpdateStallAddr",
   "0xE47E40E4": "sceGeEdramGetAddr"
  },
  "sceHttp": {
@@ -222,6 +261,7 @@
   "0x9DF81198": "sceNetAdhocPtpAccept",
   "0xA62C6F57": "sceNetAdhocTerm",
   "0xABED3790": "sceNetAdhocPdpSend",
+  "0xC7C1FC57": "sceNetAdhocGetPdpStat",
   "0xDFE53E03": "sceNetAdhocPdpRecv",
   "0xE08BDAC1": "sceNetAdhocPtpListen",
   "0xE1D621D7": "sceNetAdhocInit",
@@ -239,14 +279,24 @@
   "0xF16EAF4F": "sceNetAdhocMatchingDelete"
  },
  "sceNetAdhocctl": {
+  "0x08FFF7A0": "sceNetAdhocctlScan",
   "0x0AD043ED": "sceNetAdhocctlConnect",
+  "0x1FF89745": "sceNetAdhocctlJoinEnterGameMode",
   "0x20B317A0": "sceNetAdhocctlAddHandler",
   "0x34401D65": "sceNetAdhocctlDisconnect",
+  "0x5A014CE0": "sceNetAdhocctlGetGameModeInfo",
+  "0x5E7F79C9": "sceNetAdhocctlJoin",
   "0x6402490B": "sceNetAdhocctlDelHandler",
   "0x75ECD386": "sceNetAdhocctlGetState",
+  "0x81AEE1BE": "sceNetAdhocctlGetScanInfo",
   "0x8DB83FDC": "sceNetAdhocctlGetPeerInfo",
   "0x9D689E13": "sceNetAdhocctlTerm",
-  "0xE26F226E": "sceNetAdhocctlInit"
+  "0xA5C055CE": "sceNetAdhocctlCreateEnterGameMode",
+  "0xCF8E084D": "sceNetAdhocctlExitGameMode",
+  "0xDED9D28E": "sceNetAdhocctlGetParameter",
+  "0xE162CB14": "sceNetAdhocctlGetPeerList",
+  "0xE26F226E": "sceNetAdhocctlInit",
+  "0xEC0635C1": "sceNetAdhocctlCreate"
  },
  "sceNetApctl": {
   "0x24FE91A1": "sceNetApctlDisconnect",
@@ -263,7 +313,12 @@
   "0xC69BEBCE": "sceOpenPSIDGetOpenPSID"
  },
  "scePower": {
-  "0x04B7766E": "scePowerRegisterCallback"
+  "0x04B7766E": "scePowerRegisterCallback",
+  "0x1E490401": "scePowerIsBatteryCharging",
+  "0x737486F2": "scePowerSetClockFrequency",
+  "0x843FBF43": "scePowerSetCpuClockFrequency",
+  "0xB8D7B3FB": "scePowerSetBusClockFrequency",
+  "0xDFA8BAF8": "scePowerUnregisterCallback"
  },
  "sceRtc": {
   "0x27C4594C": "sceRtcGetTime_t",
@@ -312,6 +367,9 @@
  "sceUmdUser": {
   "0x46EBB729": "sceUmdCheckMedium",
   "0x4A9E5E29": "sceUmdWaitDriveStatCB",
+  "0x6AF9B50A": "sceUmdCancelWaitDriveStat",
+  "0x6B4A146C": "sceUmdGetDriveStat",
+  "0x8EF08FCE": "sceUmdWaitDriveStat",
   "0xAEE7404D": "sceUmdRegisterUMDCallBack",
   "0xC6183D47": "sceUmdActivate",
   "0xE83742BA": "sceUmdDeactivate"
@@ -333,6 +391,7 @@
   "0x95FC253B": "sceUtilityMsgDialogUpdate",
   "0x9790B33C": "sceUtilitySavedataShutdownStart",
   "0x9A1C91D7": "sceUtilityMsgDialogGetStatus",
+  "0xA5DA2406": "sceUtilityGetSystemParamInt",
   "0xC492F751": "sceUtilityGameSharingInitStart",
   "0xD4B95FFB": "sceUtilitySavedataUpdate",
   "0xEFC6F80F": "sceUtilityGameSharingShutdownStart",

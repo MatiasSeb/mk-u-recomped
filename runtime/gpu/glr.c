@@ -11,6 +11,8 @@
 #elif defined(__APPLE__)
 #define GL_SILENCE_DEPRECATION
 #include <OpenGL/gl3.h>
+#elif defined(_WIN32)
+#include "../win/gl_win.h"
 #else
 #define GL_GLEXT_PROTOTYPES
 #include <GL/gl.h>

@@ -123,6 +123,7 @@ static int iso_lookup(const char *path, IsoEntry *out) {
 
 typedef struct {
     int used, is_iso, is_dir;
+    int raw;  // "umd0:" itself: positions and sizes are in sectors
     uint32_t lba, size;  // iso file
     uint64_t pos;
     FILE *f;  // host file
@@ -204,6 +205,15 @@ static int32_t do_open(uint32_t path_ptr, uint32_t flags) {
     if (dev == DEV_DISC) {
         uint32_t lba, size;
         IsoEntry e;
+        if (!*p && !strncmp((const char *)host(path_ptr), "umd", 3)) {  // the whole disc as a block device
+            iso_load_root();
+            fseeko(g_iso, 0, SEEK_END);
+            int fd = fd_alloc();
+            g_files[fd].is_iso = g_files[fd].raw = 1;
+            g_files[fd].size = (uint32_t)(ftello(g_iso) / SECTOR);
+            HLOG("  open %s -> fd %d (raw, %u sectors)\n", (char *)host(path_ptr), fd, g_files[fd].size);
+            return fd;
+        }
         if (parse_lbn(p, &lba, &size)) {
             e.lba = lba;
             e.size = size;
@@ -251,7 +261,8 @@ static int32_t do_read(OpenFile *f, uint32_t buf, uint32_t n) {
     if (f->is_iso) {
         if (f->pos >= f->size) return 0;
         if (n > f->size - f->pos) n = (uint32_t)(f->size - f->pos);
-        if (iso_read((uint64_t)f->lba * SECTOR + f->pos, host(buf), n)) return -1;
+        if (f->raw ? iso_read(f->pos * SECTOR, host(buf), (size_t)n * SECTOR)
+                   : iso_read((uint64_t)f->lba * SECTOR + f->pos, host(buf), n)) return -1;
         f->pos += n;
         return (int32_t)n;
     }

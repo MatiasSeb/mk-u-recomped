@@ -302,3 +302,30 @@ void sceAtracResetPlayPosition(Ctx *c) {
     seek(a, sample);
     RET(0);
 }
+
+void sceAtracGetNextSample(Ctx *c) {
+    Atrac *a = get(ARG(0));
+    if (!a) { RET(ERR_BAD_ID); return; }
+    int left = a->end_sample + 1 - a->cur, n = a->spf - (a->cur + a->skip) % a->spf;
+    mem_w32(ARG(1), (uint32_t)(left <= 0 ? 0 : n < left ? n : left));
+    RET(0);
+}
+void sceAtracGetSoundSample(Ctx *c) {
+    Atrac *a = get(ARG(0));
+    if (!a) { RET(ERR_BAD_ID); return; }
+    if (ARG(1)) mem_w32(ARG(1), (uint32_t)a->end_sample);
+    if (ARG(2)) mem_w32(ARG(2), (uint32_t)a->loop_start);
+    if (ARG(3)) mem_w32(ARG(3), (uint32_t)a->loop_end);
+    RET(0);
+}
+void sceAtracGetSecondBufferInfo(Ctx *c) {
+    if (!get(ARG(0))) { RET(ERR_BAD_ID); return; }
+    mem_w32(ARG(1), 0);
+    mem_w32(ARG(2), 0);
+    RET(0x80630022u);  // second buffer not needed
+}
+void sceAtracGetInternalErrorInfo(Ctx *c) {
+    if (!get(ARG(0))) { RET(ERR_BAD_ID); return; }
+    mem_w32(ARG(1), 0);
+    RET(0);
+}

@@ -42,6 +42,7 @@ struct Thread {
     pthread_t host;
     pthread_cond_t cv;
     int host_alive, killed;
+    int suspended;  // sceKernelSuspendThread: not eligible to run
     // wait state
     int wait_type, wait_id;
     uint64_t deadline;  // 0 = none
@@ -161,6 +162,7 @@ static Thread *pick_next(void) {
     Thread *best = NULL;
     FOR_EACH_THREAD(t) {
         if (t->status != ST_READY && t->status != ST_RUNNING) continue;
+        if (t->suspended) continue;
         if (!best || t->prio < best->prio || (t->prio == best->prio && t->seq < best->seq)) best = t;
     }
     return best;
@@ -219,6 +221,28 @@ static void note_overshoot(uint32_t us) {
     g_overshoot_us = s[(n * 9) / 10 < n ? (n * 9) / 10 : n - 1];  // occasional spikes don't count
 }
 
+// Vblank handlers registered with sceKernelRegisterSubIntrHandler (interrupt 30).
+#define MAX_SUBINTR 32
+static struct { uint32_t fn, arg; int on; } g_vbl_intr[MAX_SUBINTR];
+static uint64_t g_vbl_intr_done;
+static uint64_t vblank_count(void);
+static void run_vblank_handlers(Ctx *c) {
+    uint64_t vb = vblank_count();
+    if (vb == g_vbl_intr_done) return;
+    g_vbl_intr_done = vb;
+    for (uint32_t k = 0; k < MAX_SUBINTR; k++) {
+        if (!g_vbl_intr[k].on || !g_vbl_intr[k].fn) continue;
+        Ctx tmp = *c;  // below the thread's stack, as an interrupt would
+        tmp.r[4] = k;
+        tmp.r[5] = g_vbl_intr[k].arg;
+        tmp.r[29] = (c->r[29] - 0x800) & ~15u;
+        tmp.r[31] = 0;
+        hle_intr_enter();
+        call_indirect(&tmp, g_vbl_intr[k].fn);
+        hle_intr_leave();
+    }
+}
+
 static void idle_until(Thread *self, uint64_t wake, uint64_t now) {
     if (__atomic_exchange_n(&g_wake_flag, 0, __ATOMIC_ACQ_REL)) return;
     double margin = g_overshoot_us + 300.0;
@@ -262,6 +286,7 @@ static void reschedule(Thread *self) {
     if (g_in_intr) return;
     for (;;) {
         gpu_run_interrupts(&self->ctx);  // GE finish/signal callbacks
+        run_vblank_handlers(&self->ctx);
         events_locked();
         Thread *next = pick_next();
         if (next) {
@@ -537,6 +562,20 @@ void sceKernelChangeCurrentThreadAttr(Ctx *c) {
     RET(0);
 }
 
+// SceKernelThreadInfo.waitType as the PSP kernel numbers it (games compare it: 989snd
+// checks for 3 = semaphore to know that a stream thread is idle)
+static uint32_t psp_wait_type(const Thread *t) {
+    if (t->status != ST_WAITING) return 0;
+    switch (t->wait_type) {
+    case W_SLEEP: return 1;
+    case W_DELAY: return 2;
+    case W_SEMA: return 3;
+    case W_EVENT: return 4;
+    case W_THREAD_END: return 9;
+    default: return 0;
+    }
+}
+
 void sceKernelReferThreadStatus(Ctx *c) {
     Thread *t = ARG(0) ? obj_get((int)ARG(0), OBJ_THREAD) : tls_self;
     if (!t) { RET(SCE_KERNEL_ERROR_UNKNOWN_THID); return; }
@@ -555,7 +594,7 @@ void sceKernelReferThreadStatus(Ctx *c) {
     PUT(56, t->gp);
     PUT(60, t->init_prio);
     PUT(64, t->prio);
-    PUT(68, (uint32_t)t->wait_type);
+    PUT(68, psp_wait_type(t));
     PUT(72, (uint32_t)t->wait_id);
     PUT(76, (uint32_t)t->wakeup_count);
     PUT(80, t->exit_status);
@@ -581,6 +620,65 @@ void sceKernelSleepThread(Ctx *c) {
         return;
     }
     RET(wait_on(c, W_SLEEP, 0, 0));
+}
+
+void sceKernelSleepThreadCB(Ctx *c) { sceKernelSleepThread(c); }
+void sceKernelCancelWakeupThread(Ctx *c) {
+    Thread *t = ARG(0) ? obj_get((int)ARG(0), OBJ_THREAD) : tls_self;
+    if (!t) { RET(SCE_KERNEL_ERROR_UNKNOWN_THID); return; }
+    int n = t->wakeup_count;
+    t->wakeup_count = 0;
+    RET(n);
+}
+void sceKernelSuspendThread(Ctx *c) {
+    Thread *t = obj_get((int)ARG(0), OBJ_THREAD);
+    if (!t) { RET(SCE_KERNEL_ERROR_UNKNOWN_THID); return; }
+    if (t == tls_self) { RET(SCE_KERNEL_ERROR_ILLEGAL_ARGUMENT); return; }
+    t->suspended = 1;
+    RET(0);
+}
+void sceKernelResumeThread(Ctx *c) {
+    Thread *t = obj_get((int)ARG(0), OBJ_THREAD);
+    if (!t) { RET(SCE_KERNEL_ERROR_UNKNOWN_THID); return; }
+    t->suspended = 0;
+    RET(0);
+    yield_if_needed();
+}
+void sceKernelRotateThreadReadyQueue(Ctx *c) {
+    if (!ARG(0) || ARG(0) == tls_self->prio) tls_self->seq = ++g_seq;
+    RET(0);
+    yield_if_needed();
+}
+void sceKernelCheckCallback(Ctx *c) { RET(0); }
+// Dispatching is only switched by HLE calls here, so holding it back is the
+// same flag that keeps interrupt handlers from being preempted.
+static int g_dispatch_off;
+void sceKernelSuspendDispatchThread(Ctx *c) {
+    RET(!g_dispatch_off);
+    if (!g_dispatch_off) { g_dispatch_off = 1; hle_intr_enter(); }
+}
+void sceKernelResumeDispatchThread(Ctx *c) {
+    if (ARG(0) && g_dispatch_off) { g_dispatch_off = 0; hle_intr_leave(); }
+    RET(0);
+}
+void sceKernelRegisterSubIntrHandler(Ctx *c) {
+    if (ARG(0) != 30 || ARG(1) >= MAX_SUBINTR) {
+        fprintf(stderr, "subintr: only vblank is supported (intr %u sub %u)\n", ARG(0), ARG(1));
+        RET(0);
+        return;
+    }
+    g_vbl_intr[ARG(1)].fn = ARG(2);
+    g_vbl_intr[ARG(1)].arg = ARG(3);
+    g_vbl_intr[ARG(1)].on = 0;
+    RET(0);
+}
+void sceKernelEnableSubIntr(Ctx *c) {
+    if (ARG(0) == 30 && ARG(1) < MAX_SUBINTR) g_vbl_intr[ARG(1)].on = 1;
+    RET(0);
+}
+void sceKernelReleaseSubIntrHandler(Ctx *c) {
+    if (ARG(0) == 30 && ARG(1) < MAX_SUBINTR) memset(&g_vbl_intr[ARG(1)], 0, sizeof g_vbl_intr[0]);
+    RET(0);
 }
 
 void sceKernelWakeupThread(Ctx *c) {
@@ -897,3 +995,8 @@ void sceKernelSysClock2USecWide(Ctx *c) {
     RET(0);
 }
 void sceKernelUSec2SysClockWide(Ctx *c) { RET64(ARG(0)); }
+void sceKernelUSec2SysClock(Ctx *c) {
+    mem_w32(ARG(1), ARG(0));
+    mem_w32(ARG(1) + 4, 0);
+    RET(0);
+}

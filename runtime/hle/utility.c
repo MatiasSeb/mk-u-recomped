@@ -332,3 +332,8 @@ void sceUtilityGetSystemParamString(Ctx *c) {
     }
     RET(0x80110103u);
 }
+
+void sceUtilityGetSystemParamInt(Ctx *c) {  // 8 = language (1 = English), 9 = confirm button (1 = cross)
+    mem_w32(ARG(1), ARG(0) == 8 || ARG(0) == 9 ? 1 : 0);
+    RET(0);
+}

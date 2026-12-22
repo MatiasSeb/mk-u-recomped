@@ -24,8 +24,12 @@ void __sceSasSetVoice(Ctx *c);
 void __sceSasSetVolume(Ctx *c);
 void sceAtracAddStreamData(Ctx *c);
 void sceAtracDecodeData(Ctx *c);
+void sceAtracGetInternalErrorInfo(Ctx *c);
 void sceAtracGetNextDecodePosition(Ctx *c);
+void sceAtracGetNextSample(Ctx *c);
 void sceAtracGetRemainFrame(Ctx *c);
+void sceAtracGetSecondBufferInfo(Ctx *c);
+void sceAtracGetSoundSample(Ctx *c);
 void sceAtracGetStreamDataInfo(Ctx *c);
 void sceAtracReleaseAtracID(Ctx *c);
 void sceAtracResetPlayPosition(Ctx *c);
@@ -43,6 +47,8 @@ void sceAudioSetChannelDataLen(Ctx *c);
 void sceCtrlReadBufferPositive(Ctx *c);
 void sceCtrlSetSamplingCycle(Ctx *c);
 void sceCtrlSetSamplingMode(Ctx *c);
+void sceDisplayGetFrameBuf(Ctx *c);
+void sceDisplayGetFramePerSec(Ctx *c);
 void sceDisplayGetVcount(Ctx *c);
 void sceDisplaySetFrameBuf(Ctx *c);
 void sceDisplaySetMode(Ctx *c);
@@ -52,11 +58,14 @@ void sceDmacMemcpy(Ctx *c);
 void sceGeDrawSync(Ctx *c);
 void sceGeEdramGetAddr(Ctx *c);
 void sceGeEdramGetSize(Ctx *c);
+void sceGeEdramSetAddrTranslation(Ctx *c);
 void sceGeListEnQueue(Ctx *c);
 void sceGeListEnQueueHead(Ctx *c);
 void sceGeListSync(Ctx *c);
 void sceGeListUpdateStallAddr(Ctx *c);
 void sceGeSetCallback(Ctx *c);
+void sceGeUnsetCallback(Ctx *c);
+void sceIoChangeAsyncPriority(Ctx *c);
 void sceIoChdir(Ctx *c);
 void sceIoChstat(Ctx *c);
 void sceIoClose(Ctx *c);
@@ -81,10 +90,13 @@ void sceIoWaitAsync(Ctx *c);
 void sceIoWaitAsyncCB(Ctx *c);
 void sceIoWrite(Ctx *c);
 void sceKernelAllocPartitionMemory(Ctx *c);
+void sceKernelCancelWakeupThread(Ctx *c);
 void sceKernelChangeCurrentThreadAttr(Ctx *c);
 void sceKernelChangeThreadPriority(Ctx *c);
+void sceKernelCheckCallback(Ctx *c);
 void sceKernelClearEventFlag(Ctx *c);
 void sceKernelCpuResumeIntr(Ctx *c);
+void sceKernelCpuResumeIntrWithSync(Ctx *c);
 void sceKernelCpuSuspendIntr(Ctx *c);
 void sceKernelCreateCallback(Ctx *c);
 void sceKernelCreateEventFlag(Ctx *c);
@@ -93,6 +105,7 @@ void sceKernelCreateSema(Ctx *c);
 void sceKernelCreateThread(Ctx *c);
 void sceKernelDcacheInvalidateRange(Ctx *c);
 void sceKernelDcacheWritebackAll(Ctx *c);
+void sceKernelDcacheWritebackInvalidateAll(Ctx *c);
 void sceKernelDcacheWritebackInvalidateRange(Ctx *c);
 void sceKernelDcacheWritebackRange(Ctx *c);
 void sceKernelDelayThread(Ctx *c);
@@ -102,6 +115,7 @@ void sceKernelDeleteEventFlag(Ctx *c);
 void sceKernelDeleteFpl(Ctx *c);
 void sceKernelDeleteSema(Ctx *c);
 void sceKernelDeleteThread(Ctx *c);
+void sceKernelEnableSubIntr(Ctx *c);
 void sceKernelExitDeleteThread(Ctx *c);
 void sceKernelExitGame(Ctx *c);
 void sceKernelExitThread(Ctx *c);
@@ -116,10 +130,12 @@ void sceKernelGetSystemTimeLow(Ctx *c);
 void sceKernelGetSystemTimeWide(Ctx *c);
 void sceKernelGetThreadCurrentPriority(Ctx *c);
 void sceKernelGetThreadId(Ctx *c);
+void sceKernelIsCpuIntrEnable(Ctx *c);
 void sceKernelLibcClock(Ctx *c);
 void sceKernelLibcGettimeofday(Ctx *c);
 void sceKernelLibcTime(Ctx *c);
 void sceKernelLoadModule(Ctx *c);
+void sceKernelMaxFreeMemSize(Ctx *c);
 void sceKernelPollEventFlag(Ctx *c);
 void sceKernelPollSema(Ctx *c);
 void sceKernelPowerLock(Ctx *c);
@@ -129,6 +145,11 @@ void sceKernelPrintf(Ctx *c);
 void sceKernelReferEventFlagStatus(Ctx *c);
 void sceKernelReferThreadStatus(Ctx *c);
 void sceKernelRegisterExitCallback(Ctx *c);
+void sceKernelRegisterSubIntrHandler(Ctx *c);
+void sceKernelReleaseSubIntrHandler(Ctx *c);
+void sceKernelResumeDispatchThread(Ctx *c);
+void sceKernelResumeThread(Ctx *c);
+void sceKernelRotateThreadReadyQueue(Ctx *c);
 void sceKernelSelfStopUnloadModule(Ctx *c);
 void sceKernelSetCompiledSdkVersion(Ctx *c);
 void sceKernelSetCompilerVersion(Ctx *c);
@@ -136,17 +157,22 @@ void sceKernelSetEventFlag(Ctx *c);
 void sceKernelSetGPO(Ctx *c);
 void sceKernelSignalSema(Ctx *c);
 void sceKernelSleepThread(Ctx *c);
+void sceKernelSleepThreadCB(Ctx *c);
 void sceKernelStartModule(Ctx *c);
 void sceKernelStartThread(Ctx *c);
 void sceKernelStderr(Ctx *c);
 void sceKernelStdin(Ctx *c);
 void sceKernelStdout(Ctx *c);
 void sceKernelStopModule(Ctx *c);
+void sceKernelSuspendDispatchThread(Ctx *c);
+void sceKernelSuspendThread(Ctx *c);
 void sceKernelSysClock2USec(Ctx *c);
 void sceKernelSysClock2USecWide(Ctx *c);
 void sceKernelTerminateDeleteThread(Ctx *c);
 void sceKernelTerminateThread(Ctx *c);
+void sceKernelTotalFreeMemSize(Ctx *c);
 void sceKernelTryAllocateFpl(Ctx *c);
+void sceKernelUSec2SysClock(Ctx *c);
 void sceKernelUSec2SysClockWide(Ctx *c);
 void sceKernelUnloadModule(Ctx *c);
 void sceKernelVolatileMemTryLock(Ctx *c);
@@ -184,7 +210,11 @@ void sceMpegRingbufferPut(Ctx *c);
 void sceMpegRingbufferQueryMemSize(Ctx *c);
 void sceMpegUnRegistStream(Ctx *c);
 void sceOpenPSIDGetOpenPSID(Ctx *c);
+void scePowerIsBatteryCharging(Ctx *c);
 void scePowerRegisterCallback(Ctx *c);
+void scePowerSetBusClockFrequency(Ctx *c);
+void scePowerSetCpuClockFrequency(Ctx *c);
+void scePowerUnregisterCallback(Ctx *c);
 void sceRtcConvertUtcToLocalTime(Ctx *c);
 void sceRtcGetCurrentClock(Ctx *c);
 void sceRtcGetCurrentClockLocalTime(Ctx *c);
@@ -194,15 +224,19 @@ void sceRtcGetTime_t(Ctx *c);
 void sceRtcSetTick(Ctx *c);
 void sceRtcSetTime_t(Ctx *c);
 void sceUmdActivate(Ctx *c);
+void sceUmdCancelWaitDriveStat(Ctx *c);
 void sceUmdCheckMedium(Ctx *c);
 void sceUmdDeactivate(Ctx *c);
+void sceUmdGetDriveStat(Ctx *c);
 void sceUmdRegisterUMDCallBack(Ctx *c);
+void sceUmdWaitDriveStat(Ctx *c);
 void sceUmdWaitDriveStatCB(Ctx *c);
 void sceUtilityGameSharingGetStatus(Ctx *c);
 void sceUtilityGameSharingInitStart(Ctx *c);
 void sceUtilityGameSharingShutdownStart(Ctx *c);
 void sceUtilityGameSharingUpdate(Ctx *c);
 void sceUtilityGetNetParamLatestID(Ctx *c);
+void sceUtilityGetSystemParamInt(Ctx *c);
 void sceUtilityGetSystemParamString(Ctx *c);
 void sceUtilityLoadNetModule(Ctx *c);
 void sceUtilityMsgDialogGetStatus(Ctx *c);
@@ -244,8 +278,12 @@ const HleEntry g_hle_table[] = {
     {"__sceSasSetVolume", __sceSasSetVolume},
     {"sceAtracAddStreamData", sceAtracAddStreamData},
     {"sceAtracDecodeData", sceAtracDecodeData},
+    {"sceAtracGetInternalErrorInfo", sceAtracGetInternalErrorInfo},
     {"sceAtracGetNextDecodePosition", sceAtracGetNextDecodePosition},
+    {"sceAtracGetNextSample", sceAtracGetNextSample},
     {"sceAtracGetRemainFrame", sceAtracGetRemainFrame},
+    {"sceAtracGetSecondBufferInfo", sceAtracGetSecondBufferInfo},
+    {"sceAtracGetSoundSample", sceAtracGetSoundSample},
     {"sceAtracGetStreamDataInfo", sceAtracGetStreamDataInfo},
     {"sceAtracReleaseAtracID", sceAtracReleaseAtracID},
     {"sceAtracResetPlayPosition", sceAtracResetPlayPosition},
@@ -263,6 +301,8 @@ const HleEntry g_hle_table[] = {
     {"sceCtrlReadBufferPositive", sceCtrlReadBufferPositive},
     {"sceCtrlSetSamplingCycle", sceCtrlSetSamplingCycle},
     {"sceCtrlSetSamplingMode", sceCtrlSetSamplingMode},
+    {"sceDisplayGetFrameBuf", sceDisplayGetFrameBuf},
+    {"sceDisplayGetFramePerSec", sceDisplayGetFramePerSec},
     {"sceDisplayGetVcount", sceDisplayGetVcount},
     {"sceDisplaySetFrameBuf", sceDisplaySetFrameBuf},
     {"sceDisplaySetMode", sceDisplaySetMode},
@@ -272,11 +312,14 @@ const HleEntry g_hle_table[] = {
     {"sceGeDrawSync", sceGeDrawSync},
     {"sceGeEdramGetAddr", sceGeEdramGetAddr},
     {"sceGeEdramGetSize", sceGeEdramGetSize},
+    {"sceGeEdramSetAddrTranslation", sceGeEdramSetAddrTranslation},
     {"sceGeListEnQueue", sceGeListEnQueue},
     {"sceGeListEnQueueHead", sceGeListEnQueueHead},
     {"sceGeListSync", sceGeListSync},
     {"sceGeListUpdateStallAddr", sceGeListUpdateStallAddr},
     {"sceGeSetCallback", sceGeSetCallback},
+    {"sceGeUnsetCallback", sceGeUnsetCallback},
+    {"sceIoChangeAsyncPriority", sceIoChangeAsyncPriority},
     {"sceIoChdir", sceIoChdir},
     {"sceIoChstat", sceIoChstat},
     {"sceIoClose", sceIoClose},
@@ -301,10 +344,13 @@ const HleEntry g_hle_table[] = {
     {"sceIoWaitAsyncCB", sceIoWaitAsyncCB},
     {"sceIoWrite", sceIoWrite},
     {"sceKernelAllocPartitionMemory", sceKernelAllocPartitionMemory},
+    {"sceKernelCancelWakeupThread", sceKernelCancelWakeupThread},
     {"sceKernelChangeCurrentThreadAttr", sceKernelChangeCurrentThreadAttr},
     {"sceKernelChangeThreadPriority", sceKernelChangeThreadPriority},
+    {"sceKernelCheckCallback", sceKernelCheckCallback},
     {"sceKernelClearEventFlag", sceKernelClearEventFlag},
     {"sceKernelCpuResumeIntr", sceKernelCpuResumeIntr},
+    {"sceKernelCpuResumeIntrWithSync", sceKernelCpuResumeIntrWithSync},
     {"sceKernelCpuSuspendIntr", sceKernelCpuSuspendIntr},
     {"sceKernelCreateCallback", sceKernelCreateCallback},
     {"sceKernelCreateEventFlag", sceKernelCreateEventFlag},
@@ -313,6 +359,7 @@ const HleEntry g_hle_table[] = {
     {"sceKernelCreateThread", sceKernelCreateThread},
     {"sceKernelDcacheInvalidateRange", sceKernelDcacheInvalidateRange},
     {"sceKernelDcacheWritebackAll", sceKernelDcacheWritebackAll},
+    {"sceKernelDcacheWritebackInvalidateAll", sceKernelDcacheWritebackInvalidateAll},
     {"sceKernelDcacheWritebackInvalidateRange", sceKernelDcacheWritebackInvalidateRange},
     {"sceKernelDcacheWritebackRange", sceKernelDcacheWritebackRange},
     {"sceKernelDelayThread", sceKernelDelayThread},
@@ -322,6 +369,7 @@ const HleEntry g_hle_table[] = {
     {"sceKernelDeleteFpl", sceKernelDeleteFpl},
     {"sceKernelDeleteSema", sceKernelDeleteSema},
     {"sceKernelDeleteThread", sceKernelDeleteThread},
+    {"sceKernelEnableSubIntr", sceKernelEnableSubIntr},
     {"sceKernelExitDeleteThread", sceKernelExitDeleteThread},
     {"sceKernelExitGame", sceKernelExitGame},
     {"sceKernelExitThread", sceKernelExitThread},
@@ -336,10 +384,12 @@ const HleEntry g_hle_table[] = {
     {"sceKernelGetSystemTimeWide", sceKernelGetSystemTimeWide},
     {"sceKernelGetThreadCurrentPriority", sceKernelGetThreadCurrentPriority},
     {"sceKernelGetThreadId", sceKernelGetThreadId},
+    {"sceKernelIsCpuIntrEnable", sceKernelIsCpuIntrEnable},
     {"sceKernelLibcClock", sceKernelLibcClock},
     {"sceKernelLibcGettimeofday", sceKernelLibcGettimeofday},
     {"sceKernelLibcTime", sceKernelLibcTime},
     {"sceKernelLoadModule", sceKernelLoadModule},
+    {"sceKernelMaxFreeMemSize", sceKernelMaxFreeMemSize},
     {"sceKernelPollEventFlag", sceKernelPollEventFlag},
     {"sceKernelPollSema", sceKernelPollSema},
     {"sceKernelPowerLock", sceKernelPowerLock},
@@ -349,6 +399,11 @@ const HleEntry g_hle_table[] = {
     {"sceKernelReferEventFlagStatus", sceKernelReferEventFlagStatus},
     {"sceKernelReferThreadStatus", sceKernelReferThreadStatus},
     {"sceKernelRegisterExitCallback", sceKernelRegisterExitCallback},
+    {"sceKernelRegisterSubIntrHandler", sceKernelRegisterSubIntrHandler},
+    {"sceKernelReleaseSubIntrHandler", sceKernelReleaseSubIntrHandler},
+    {"sceKernelResumeDispatchThread", sceKernelResumeDispatchThread},
+    {"sceKernelResumeThread", sceKernelResumeThread},
+    {"sceKernelRotateThreadReadyQueue", sceKernelRotateThreadReadyQueue},
     {"sceKernelSelfStopUnloadModule", sceKernelSelfStopUnloadModule},
     {"sceKernelSetCompiledSdkVersion", sceKernelSetCompiledSdkVersion},
     {"sceKernelSetCompilerVersion", sceKernelSetCompilerVersion},
@@ -356,17 +411,22 @@ const HleEntry g_hle_table[] = {
     {"sceKernelSetGPO", sceKernelSetGPO},
     {"sceKernelSignalSema", sceKernelSignalSema},
     {"sceKernelSleepThread", sceKernelSleepThread},
+    {"sceKernelSleepThreadCB", sceKernelSleepThreadCB},
     {"sceKernelStartModule", sceKernelStartModule},
     {"sceKernelStartThread", sceKernelStartThread},
     {"sceKernelStderr", sceKernelStderr},
     {"sceKernelStdin", sceKernelStdin},
     {"sceKernelStdout", sceKernelStdout},
     {"sceKernelStopModule", sceKernelStopModule},
+    {"sceKernelSuspendDispatchThread", sceKernelSuspendDispatchThread},
+    {"sceKernelSuspendThread", sceKernelSuspendThread},
     {"sceKernelSysClock2USec", sceKernelSysClock2USec},
     {"sceKernelSysClock2USecWide", sceKernelSysClock2USecWide},
     {"sceKernelTerminateDeleteThread", sceKernelTerminateDeleteThread},
     {"sceKernelTerminateThread", sceKernelTerminateThread},
+    {"sceKernelTotalFreeMemSize", sceKernelTotalFreeMemSize},
     {"sceKernelTryAllocateFpl", sceKernelTryAllocateFpl},
+    {"sceKernelUSec2SysClock", sceKernelUSec2SysClock},
     {"sceKernelUSec2SysClockWide", sceKernelUSec2SysClockWide},
     {"sceKernelUnloadModule", sceKernelUnloadModule},
     {"sceKernelVolatileMemTryLock", sceKernelVolatileMemTryLock},
@@ -404,7 +464,11 @@ const HleEntry g_hle_table[] = {
     {"sceMpegRingbufferQueryMemSize", sceMpegRingbufferQueryMemSize},
     {"sceMpegUnRegistStream", sceMpegUnRegistStream},
     {"sceOpenPSIDGetOpenPSID", sceOpenPSIDGetOpenPSID},
+    {"scePowerIsBatteryCharging", scePowerIsBatteryCharging},
     {"scePowerRegisterCallback", scePowerRegisterCallback},
+    {"scePowerSetBusClockFrequency", scePowerSetBusClockFrequency},
+    {"scePowerSetCpuClockFrequency", scePowerSetCpuClockFrequency},
+    {"scePowerUnregisterCallback", scePowerUnregisterCallback},
     {"sceRtcConvertUtcToLocalTime", sceRtcConvertUtcToLocalTime},
     {"sceRtcGetCurrentClock", sceRtcGetCurrentClock},
     {"sceRtcGetCurrentClockLocalTime", sceRtcGetCurrentClockLocalTime},
@@ -414,15 +478,19 @@ const HleEntry g_hle_table[] = {
     {"sceRtcSetTick", sceRtcSetTick},
     {"sceRtcSetTime_t", sceRtcSetTime_t},
     {"sceUmdActivate", sceUmdActivate},
+    {"sceUmdCancelWaitDriveStat", sceUmdCancelWaitDriveStat},
     {"sceUmdCheckMedium", sceUmdCheckMedium},
     {"sceUmdDeactivate", sceUmdDeactivate},
+    {"sceUmdGetDriveStat", sceUmdGetDriveStat},
     {"sceUmdRegisterUMDCallBack", sceUmdRegisterUMDCallBack},
+    {"sceUmdWaitDriveStat", sceUmdWaitDriveStat},
     {"sceUmdWaitDriveStatCB", sceUmdWaitDriveStatCB},
     {"sceUtilityGameSharingGetStatus", sceUtilityGameSharingGetStatus},
     {"sceUtilityGameSharingInitStart", sceUtilityGameSharingInitStart},
     {"sceUtilityGameSharingShutdownStart", sceUtilityGameSharingShutdownStart},
     {"sceUtilityGameSharingUpdate", sceUtilityGameSharingUpdate},
     {"sceUtilityGetNetParamLatestID", sceUtilityGetNetParamLatestID},
+    {"sceUtilityGetSystemParamInt", sceUtilityGetSystemParamInt},
     {"sceUtilityGetSystemParamString", sceUtilityGetSystemParamString},
     {"sceUtilityLoadNetModule", sceUtilityLoadNetModule},
     {"sceUtilityMsgDialogGetStatus", sceUtilityMsgDialogGetStatus},
@@ -440,4 +508,4 @@ const HleEntry g_hle_table[] = {
     {"sceUtilityUnloadNetModule", sceUtilityUnloadNetModule},
     {"sceWlanGetSwitchState", sceWlanGetSwitchState},
 };
-const unsigned g_hle_table_count = 218;
+const unsigned g_hle_table_count = 252;

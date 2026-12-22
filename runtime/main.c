@@ -167,6 +167,12 @@ EMSCRIPTEN_KEEPALIVE void recomp_call_miss(Ctx *c, uint32_t addr) {
             hle_call(c, k);
             return;
         }
+    // code the game wrote to RAM itself: nothing to translate ahead of time
+    uint32_t a = addr & 0x1FFFFFFFu;
+    if (!(a & 3) && a >= ((IMAGE_BASE + IMAGE_SIZE) & 0x1FFFFFFFu) && a < GUEST_MEM_SIZE) {
+        interp_run(c, a);
+        return;
+    }
     recomp_trap(c, addr, "indirect call to unknown address");
 }
 
@@ -226,7 +232,7 @@ void check_saved(Ctx *c, const uint32_t *saved, uint32_t func, uint32_t at) {
     }
 }
 
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(_WIN32)
 static void on_crash(int sig, siginfo_t *si, void *uc) {
     (void)uc;
     uintptr_t off = (uintptr_t)si->si_addr - (uintptr_t)g_mem;
@@ -255,7 +261,10 @@ static void load_image(const char *path) {
 
 int main(int argc, char **argv) {
     g_mem = calloc(1, GUEST_MEM_SIZE);
-#ifndef __EMSCRIPTEN__
+#ifdef _WIN32
+    void win_install_crash_handler(void);
+    win_install_crash_handler();
+#elif !defined(__EMSCRIPTEN__)
     struct sigaction sa = {0};
     sa.sa_sigaction = on_crash;
     sa.sa_flags = SA_SIGINFO;

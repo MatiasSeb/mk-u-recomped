@@ -13,3 +13,7 @@ __pycache__/
 build/
 .claude/
 third_party/ffmpeg/
+
+# test runs and save data; downloaded libraries
+run/
+third_party/sdl2/

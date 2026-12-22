@@ -97,5 +97,14 @@ void recomp_probe_ret(Ctx *c, uint32_t func);
 void check_saved(Ctx *c, const uint32_t *saved, uint32_t func, uint32_t at);
 void call_indirect(Ctx *c, uint32_t addr);
 void hle_call(Ctx *c, uint32_t import_index);
+#include <setjmp.h>
+#ifdef _WIN32
+#define HOST_SETJMP(b) _setjmp((b), NULL)  // no frame: longjmp must not run SEH unwinding across fibers
+#else
+#define HOST_SETJMP(b) setjmp(b)
+#endif
+jmp_buf *guest_jmpbuf(Ctx *c, uint32_t guest);  // coro.c
+void coro_resume(Ctx *c);
+void interp_run(Ctx *c, uint32_t pc);  // interp.c: code generated in guest RAM
 void vfpu_exec(Ctx *c, uint32_t pc, uint32_t insn);
 void recomp_trap(Ctx *c, uint32_t pc, const char *why);

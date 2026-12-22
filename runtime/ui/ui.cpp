@@ -299,7 +299,7 @@ extern "C" void ui_draw(void) {
     ImGui::SetNextWindowSizeConstraints(ImVec2(200.f, 150.f), ImVec2(ds.x - 8.f, ds.y - 8.f));
     if (g_open) touch_reset();  // fingers lifted over the menu never reached the controls
     if (g_open) {
-    if (ImGui::Begin("tkdr settings (F1)", &g_open)) {
+    if (ImGui::Begin("Settings (F1)", &g_open)) {
         if (ImGui::BeginTabBar("tabs")) {
             if (ImGui::BeginTabItem("Input", nullptr, preview_tab("Input"))) {
                 input_tab();

@@ -29,6 +29,14 @@ void sceDisplayWaitVblankStart(Ctx *c) { hle_wait_vblank(c, 0); }
 void sceDisplayWaitVblankStartCB(Ctx *c) { hle_wait_vblank(c, 1); }
 void sceDisplayGetVcount(Ctx *c) { RET((uint32_t)(hle_time_us() / 16683u)); }
 
+void sceDisplayGetFramePerSec(Ctx *c) { c->f[0].f = 59.940059f; }
+void sceDisplayGetFrameBuf(Ctx *c) {
+    if (ARG(0)) mem_w32(ARG(0), g_display.fb_addr);
+    if (ARG(1)) mem_w32(ARG(1), g_display.stride);
+    if (ARG(2)) mem_w32(ARG(2), g_display.format);
+    RET(0);
+}
+
 // ---------------------------------------------------------------- GE
 
 void sceGeEdramGetAddr(Ctx *c) { RET(0x04000000u); }
@@ -45,6 +53,14 @@ void sceGeListEnQueueHead(Ctx *c) { RET(gpu_enqueue(c, ARG(0), ARG(1), (int)ARG(
 void sceGeListUpdateStallAddr(Ctx *c) { RET(gpu_update_stall(c, (int)ARG(0), ARG(1))); }
 void sceGeListSync(Ctx *c) { RET(gpu_sync(c, (int)ARG(0), (int)ARG(1))); }
 void sceGeDrawSync(Ctx *c) { RET(gpu_sync(c, -1, (int)ARG(0))); }
+
+void sceGeUnsetCallback(Ctx *c) { gpu_set_callbacks(0, 0, 0, 0); RET(0); }
+void sceGeEdramSetAddrTranslation(Ctx *c) {
+    static uint32_t width = 0x400;
+    uint32_t old = width;
+    width = ARG(0);
+    RET(old);
+}
 
 // ---------------------------------------------------------------- controller
 
@@ -70,6 +86,9 @@ void sceCtrlReadBufferPositive(Ctx *c) {
 
 void sceUmdCheckMedium(Ctx *c) { RET(1); }
 void sceUmdActivate(Ctx *c) { RET(0); }
+void sceUmdWaitDriveStat(Ctx *c) { RET(0); }
+void sceUmdCancelWaitDriveStat(Ctx *c) { RET(0); }
+void sceUmdGetDriveStat(Ctx *c) { RET(0x32); }  // present | ready | readable
 void sceUmdDeactivate(Ctx *c) { RET(0); }
 void sceUmdWaitDriveStatCB(Ctx *c) { RET(0); }
 void sceUmdRegisterUMDCallBack(Ctx *c) { RET(0); }
@@ -137,6 +156,6 @@ void sceRtcConvertUtcToLocalTime(Ctx *c) {
     time_t t = time(NULL);
     struct tm lt;
     localtime_r(&t, &lt);
-    w64(ARG(1), r64(ARG(0)) + (uint64_t)(int64_t)lt.tm_gmtoff * 1000000);
+    w64(ARG(1), r64(ARG(0)) + (uint64_t)(int64_t)(timegm(&lt) - t) * 1000000);
     RET(0);
 }

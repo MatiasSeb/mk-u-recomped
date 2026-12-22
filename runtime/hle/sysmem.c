@@ -128,6 +128,19 @@ void sceKernelFreePartitionMemory(Ctx *c) {
     RET(0);
 }
 
+void sceKernelMaxFreeMemSize(Ctx *c) {
+    uint32_t m = 0;
+    for (Block *b = g_blocks; b; b = b->next)
+        if (!b->used && b->size > m) m = b->size;
+    RET(m);
+}
+void sceKernelTotalFreeMemSize(Ctx *c) {
+    uint32_t m = 0;
+    for (Block *b = g_blocks; b; b = b->next)
+        if (!b->used) m += b->size;
+    RET(m);
+}
+
 void sceKernelSetCompiledSdkVersion(Ctx *c) { RET(0); }
 void sceKernelSetCompilerVersion(Ctx *c) { RET(0); }
 void sceKernelPrintf(Ctx *c) {
@@ -146,6 +159,9 @@ void sceKernelCpuResumeIntr(Ctx *c) {
     g_intr_enabled = ARG(0);
     RET(0);
 }
+
+void sceKernelCpuResumeIntrWithSync(Ctx *c) { sceKernelCpuResumeIntr(c); }
+void sceKernelIsCpuIntrEnable(Ctx *c) { RET(g_intr_enabled); }
 
 // ---------------------------------------------------------------- modules
 // The game loads Sony's own libraries from USRDIR (sascore, atrac, mpeg...).
@@ -184,6 +200,12 @@ void sceKernelDcacheWritebackAll(Ctx *c) { RET(0); }
 void sceKernelDcacheWritebackRange(Ctx *c) { RET(0); }
 void sceKernelDcacheWritebackInvalidateRange(Ctx *c) { RET(0); }
 void sceKernelDcacheInvalidateRange(Ctx *c) { RET(0); }
+void sceKernelDcacheWritebackInvalidateAll(Ctx *c) { RET(0); }
+void sceIoChangeAsyncPriority(Ctx *c) { RET(0); }
+void scePowerSetCpuClockFrequency(Ctx *c) { RET(0); }
+void scePowerSetBusClockFrequency(Ctx *c) { RET(0); }
+void scePowerUnregisterCallback(Ctx *c) { RET(0); }
+void scePowerIsBatteryCharging(Ctx *c) { RET(0); }
 void sceKernelSetGPO(Ctx *c) { RET(0); }
 void sceKernelGetGPI(Ctx *c) { RET(0); }
 

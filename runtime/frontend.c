@@ -18,8 +18,16 @@
 #elif defined(__APPLE__)
 #define GL_SILENCE_DEPRECATION
 #include <OpenGL/gl3.h>
+#elif defined(_WIN32)
+#include "win/gl_win.h"
 #else
 #include <GL/gl.h>
+#endif
+
+#ifdef _WIN32
+#define POPEN_W "wb"
+#else
+#define POPEN_W "w"
 #endif
 
 extern uint32_t g_buttons;
@@ -92,7 +100,7 @@ static void record_mp4(int ww, int wh) {
         vw = ww, vh = wh, bytes = (size_t)vw * vh * 4;
         snprintf(cmd, sizeof cmd, "ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgba -s %dx%d -r 60 -i - "
                  "-vf vflip -c:v h264_videotoolbox -b:v 30M -pix_fmt yuv420p '%s'", vw, vh, vfile);
-        vp = popen(cmd, "w");
+        vp = popen(cmd, POPEN_W);
         if (!vp) { done = 1; return; }
         glGenBuffers(RING, pbo);
         for (int i = 0; i < RING; i++) {
@@ -246,7 +254,7 @@ stats:
         extern uint32_t g_frames_presented;
         static uint32_t last_presented;
         char title[96];
-        snprintf(title, sizeof title, "tkdr - game %u fps (display %u) - F1 settings", g_frames_presented - last_presented,
+        snprintf(title, sizeof title, "MK Unchained - game %u fps (display %u) - F1 settings", g_frames_presented - last_presented,
                  frames);
         g_fps_game = (int)(g_frames_presented - last_presented);
         g_fps_display = (int)frames;
@@ -274,6 +282,7 @@ EMSCRIPTEN_KEEPALIVE uint32_t web_frames(void) {
 #endif
 
 void frontend_run(void) {
+    SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER)) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return;
@@ -295,14 +304,18 @@ void frontend_run(void) {
 #endif
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
         // HIDDEN_WINDOW=1: GPU renderer without showing a window (tests with GL_SHOTS)
-        win = SDL_CreateWindow("tkdr", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 544,
+        win = SDL_CreateWindow("MK Unchained", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 544,
                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_OPENGL |
                                    (getenv("HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0));
         if (win) glc = SDL_GL_CreateContext(win);
         if (glc) {
             SDL_GL_MakeCurrent(win, glc);
             SDL_GL_SetSwapInterval(1);
+#ifdef _WIN32
+            if (!gl_win_load() || !glr_init(gles)) {
+#else
             if (!glr_init(gles)) {
+#endif
                 SDL_GL_DeleteContext(glc);
                 glc = NULL;
             }
@@ -314,7 +327,7 @@ void frontend_run(void) {
         }
     }
     if (!glc) {
-        win = SDL_CreateWindow("tkdr", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 544,
+        win = SDL_CreateWindow("MK Unchained", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 544,
                                SDL_WINDOW_RESIZABLE | (getenv("UI_PREVIEW") ? 0 : SDL_WINDOW_ALLOW_HIGHDPI));
         ren = SDL_CreateRenderer(win, -1, getenv("UI_PREVIEW") ? SDL_RENDERER_SOFTWARE : SDL_RENDERER_PRESENTVSYNC);
     }

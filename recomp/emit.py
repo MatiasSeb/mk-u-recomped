@@ -185,6 +185,14 @@ def cond(i):
     }[base]
 
 
+# Functions whose control flow runtime/coro.c provides (it calls f_XXXXXXXX_orig).
+# Addresses are for ULUS-10102 1.03.
+COROUTINES = {0x089E0644, 0x089E0794, 0x089E0D3C, 0x089E0A98, 0x089E1024, 0x089E0578, 0x089E0614,
+              0x089E0764, 0x089E0D08, 0x08A4BDE8}
+CORO_RESUME = {0x089E0794, 0x089E0D3C}  # end in "jr saved_ra", into the middle of a function
+SETJMP = 0x08A4BD84
+
+
 class FunctionEmitter:
     def __init__(self, prog, start, size, stats):
         self.p, self.start, self.end, self.stats = prog, start, start + size, stats
@@ -201,6 +209,8 @@ class FunctionEmitter:
         if target in p.stubs:
             return f"hle_call(c, {p.stub_index[target]});"
         if target in p.func_starts:
+            if target == SETJMP:  # second return: longjmp already restored the guest registers
+                return f"jmp_buf *j = guest_jmpbuf(c, {R(4)}); {self.fname(target)}(c); (void)HOST_SETJMP(*j);"
             return f"{self.fname(target)}(c);"
         self.stats["call_to_non_function"] += 1
         return f"call_indirect(c, {target:#010x}u);"
@@ -232,7 +242,8 @@ class FunctionEmitter:
                 labels.update(t for t in p.jump_tables[i.addr] if self.inside(t))
         labels |= {a for a in p.internal_labels if self.inside(a)}
 
-        out.append(f"void {self.fname(self.start)}(Ctx *c) {{")
+        orig = "_orig" if self.start in COROUTINES else ""
+        out.append(f"void {self.fname(self.start)}{orig}(Ctx *c) {{")
         if self.start in PROBES:
             out.append(f"    recomp_probe(c, {self.start:#010x}u);")
         first = p.insns[self.start]
@@ -285,6 +296,8 @@ class FunctionEmitter:
             if table:
                 cases = " ".join(f"case {a:#010x}u: goto L_{a:08X};" for a in sorted(set(table)) if self.inside(a))
                 return f"{{ {t} {ds} switch (t) {{ {cases} default: call_indirect(c, t); return; }} }}"
+            if self.start in CORO_RESUME:
+                return f"{{ {ds} coro_resume(c); return; }}"
             self.stats["unresolved_jr"] += 1
             inner = sorted(a for a in self.p.internal_labels if self.inside(a))
             cases = " ".join(f"case {a:#010x}u: goto L_{a:08X};" for a in inner)

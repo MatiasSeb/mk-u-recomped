@@ -28,6 +28,12 @@ build() {  # $1 = name, rest = extra configure args
   make -j8 >/dev/null && make install >/dev/null
   cd "$DIR"
 }
+if [ "$TARGETS" = windows ]; then  # llvm-mingw, run from an MSYS2 shell by tools/build_win.sh
+  EXTRA="--target-os=mingw32 --arch=x86_64 --cc=clang --cxx=clang++ --ar=llvm-ar --ranlib=llvm-ranlib
+    --nm=llvm-nm --disable-x86asm --disable-w32threads" build native env
+  echo "ffmpeg ready in $DIR/native"
+  exit 0
+fi
 EXTRA="" build native env
 EXTRA="--cc=emcc --cxx=em++ --ar=emar --ranlib=emranlib --nm=emnm --target-os=none --arch=x86_32
   --enable-cross-compile --disable-asm --disable-stripping --extra-cflags=-pthread" build web emconfigure

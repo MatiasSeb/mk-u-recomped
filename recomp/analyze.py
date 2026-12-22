@@ -43,8 +43,9 @@ class Program:
     def __init__(self, path):
         self.img = img = elf.load(path)
         # code = .init + .text + .fini (contiguous); import stubs are handled apart
-        fini = img.sections[".fini"]
-        self.text_start, self.text_end = img.sections[".init"].addr, fini.addr + fini.size
+        # (CodeWarrior builds have only .text)
+        code = [img.sections[s] for s in (".init", ".text", ".fini") if s in img.sections]
+        self.text_start, self.text_end = code[0].addr, code[-1].addr + code[-1].size
         self.insns = {}
         for a in range(self.text_start, self.text_end, 4):
             self.insns[a] = mips.decode(a, img.u32(a))
@@ -83,7 +84,44 @@ class Program:
             if table is None or count is None:
                 continue
             tables[a] = [img.u32(table + 4 * k) for k in range(count)]
+        self._find_tables_by_reloc(tables)
         return tables
+
+    def _find_tables_by_reloc(self, tables):
+        """CodeWarrior tables: `lw r, %lo(T)(at) / jr r` with the bound check done in
+        ways that are not worth matching. The table is instead every consecutive
+        relocated word of T that points inside the enclosing jal-delimited range."""
+        img = self.img
+        jals = sorted({i.target for i in self.insns.values() if i.op == "jal"})
+        todo = {}
+        for a, i in self.insns.items():
+            if i.op != "jr" or i.rs == 31 or a in tables:
+                continue
+            for back in range(1, 12):
+                j = self.insns.get(a - 4 * back)
+                if j is None or j.op in ("jr", "j", "jal", "jalr"):
+                    break
+                if j.op == "lw" and j.rt == i.rs:
+                    rel = img.relocs.get(j.addr)
+                    if rel and rel[0] == elf.R_MIPS_LO16:
+                        todo[a] = rel[1]
+                    break
+        bases = set(todo.values())
+        for a, table in todo.items():
+            k = bisect.bisect_right(jals, a)
+            lo = jals[k - 1] if k else self.text_start
+            hi = jals[k] if k < len(jals) else self.text_end
+            targets, w = [], table
+            while True:
+                rel = img.relocs.get(w)
+                if not rel or rel[0] != elf.R_MIPS_32 or not lo <= rel[1] < hi:
+                    break
+                if w != table and w in bases:
+                    break
+                targets.append(rel[1])
+                w += 4
+            if targets:
+                tables[a] = targets
 
     def _find_functions(self):
         img = self.img
@@ -105,6 +143,8 @@ class Program:
             if typ == elf.R_MIPS_LO16 and self.in_text(target) and self.in_text(loc):
                 starts.setdefault(target, "codeptr")
         for s in (".init", ".fini"):
+            if s not in img.sections:
+                continue
             starts.setdefault(img.sections[s].addr, "section")
         starts.setdefault(img.entry, "entry")
 
