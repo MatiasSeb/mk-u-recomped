@@ -71,6 +71,7 @@ void gpu_draw_prim(int prim, int count);
 void gpu_block_transfer(void);
 void gpu_load_clut(void);
 void gpu_tex_invalidate(void);
+void gpu_vram_copied(uint32_t dst, uint32_t n);  // memory written behind the GE's back
 void raster_flush(void);  // wait for queued primitives  // texture memory may have changed
 uint32_t gpu_stat_prims(void);
 // internal resolution (1..4); applied at the end of the next display list

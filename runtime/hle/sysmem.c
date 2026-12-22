@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "hle.h"
+#include "../gpu/gpu.h"
 
 // ---------------------------------------------------------------- allocator
 
@@ -245,6 +246,7 @@ void sceKernelVolatileMemUnlock(Ctx *c) {
 
 void sceDmacMemcpy(Ctx *c) {
     memmove(host(ARG(0)), host(ARG(1)), ARG(2));
+    gpu_vram_copied(ARG(0), ARG(2));
     RET(0);
 }
 

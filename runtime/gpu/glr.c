@@ -222,6 +222,7 @@ static GLint g_fbtex_u_tex, g_fbtex_u_from, g_fbtex_u_to;
 typedef struct {
     uint32_t fb;
     GLuint fbo, color, depth;
+    int vram_newer;  // set by any thread (glr_fb_vram_newer), cleared when the FBO restarts from VRAM
 } Fbo;
 #define MAX_FBOS 16
 static Fbo g_fbos[MAX_FBOS];
@@ -786,6 +787,7 @@ void glr_execute(void) {
         case CMD_FB_INIT: {  // VRAM contents -> FBO (drawn as a textured quad at the FBO's scale)
             FbHdr *fh = p;
             Fbo *f = fbo_get(fh->fb);
+            __atomic_store_n(&f->vram_newer, 0, __ATOMIC_RELAXED);
             GLuint tex;
             glGenTextures(1, &tex);
             glBindTexture(GL_TEXTURE_2D, tex);
@@ -854,29 +856,38 @@ static void present_quad(GLuint tex, float u1, float v1, int x, int y, int w, in
     glBindVertexArray(0);
 }
 
-// Read framebuffer `fb` back (480x272 times the scale, RGBA, top row first); 0 if no FBO.
-int glr_read_fb(uint32_t fb, uint32_t *out, int *scale) {
+void glr_fb_vram_newer(uint32_t fb) {
     fb &= 0x0FFFFFF0u;
     for (int k = 0; k < MAX_FBOS; k++)
-        if (g_fbos[k].fbo && g_fbos[k].fb == fb) {
-            glBindFramebuffer(GL_FRAMEBUFFER, g_fbos[k].fbo);
-            glPixelStorei(GL_PACK_ALIGNMENT, 4);
-            glReadPixels(0, 0, 480 * g_scale, 272 * g_scale, GL_RGBA, GL_UNSIGNED_BYTE, out);
-            glBindFramebuffer(GL_FRAMEBUFFER, 0);
-            *scale = g_scale;
-            return 1;
-        }
-    return 0;
+        if (g_fbos[k].fb == fb) __atomic_store_n(&g_fbos[k].vram_newer, 1, __ATOMIC_RELAXED);
+}
+
+// The FBO holding what `fb` shows; NULL if there is none or VRAM is newer (the caller scans out VRAM).
+static Fbo *fbo_shown(uint32_t fb) {
+    fb &= 0x0FFFFFF0u;
+    for (int k = 0; k < MAX_FBOS; k++)
+        if (g_fbos[k].fbo && g_fbos[k].fb == fb)
+            return __atomic_load_n(&g_fbos[k].vram_newer, __ATOMIC_RELAXED) ? NULL : &g_fbos[k];
+    return NULL;
+}
+
+// Read framebuffer `fb` back (480x272 times the scale, RGBA, top row first); 0 if VRAM has to be read instead.
+int glr_read_fb(uint32_t fb, uint32_t *out, int *scale) {
+    const Fbo *f = fbo_shown(fb);
+    if (!f) return 0;
+    glBindFramebuffer(GL_FRAMEBUFFER, f->fbo);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glReadPixels(0, 0, 480 * g_scale, 272 * g_scale, GL_RGBA, GL_UNSIGNED_BYTE, out);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    *scale = g_scale;
+    return 1;
 }
 
 int glr_present(uint32_t fb, int x, int y, int w, int h) {
-    fb &= 0x0FFFFFF0u;
-    for (int k = 0; k < MAX_FBOS; k++)
-        if (g_fbos[k].fbo && g_fbos[k].fb == fb) {
-            present_quad(g_fbos[k].color, 480.f / FB_LOGICAL, 272.f / FB_LOGICAL, x, y, w, h, 1);
-            return 1;
-        }
-    return 0;
+    const Fbo *f = fbo_shown(fb);
+    if (!f) return 0;
+    present_quad(f->color, 480.f / FB_LOGICAL, 272.f / FB_LOGICAL, x, y, w, h, 1);
+    return 1;
 }
 
 void glr_present_pixels(const uint32_t *px, int w, int h, int x, int y, int vw, int vh) {

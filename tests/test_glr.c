@@ -1,4 +1,5 @@
-// GPU renderer: a framebuffer drawn on the GPU and then used as a texture (the fighters' shadows).
+// GPU renderer: a framebuffer drawn on the GPU and then used as a texture (the fighters' shadows), and one
+// the game overwrites in VRAM (movies).
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include <stdio.h>
@@ -94,6 +95,32 @@ static void run(int s) {
     glr_execute();
 }
 
+// Movies are copied straight into the displayed framebuffer: what was drawn before must not cover them.
+static void vram_newer(void) {
+    state(A, 0);
+    rect(0, 0, 64, 64, 0xFF0000FF);
+    state(B, 0);
+    rect(0, 0, 64, 64, 0xFF0000FF);
+    glr_list_end();
+    glr_execute();
+    glr_fb_vram_newer(A);
+    if (glr_read_fb(A, px, &scale) || glr_present(A, 0, 0, 64, 64)) {
+        puts("overwritten in VRAM: the old drawing is still shown");
+        fails++;
+    }
+    expect("another framebuffer", B, 10, 10, 0xFF0000FF);
+    // drawn again: over the picture VRAM held
+    static uint32_t movie[480 * 272];
+    for (int i = 0; i < 480 * 272; i++) movie[i] = 0xFF00FF00;
+    glr_fb_init(A, 480, 272, movie);
+    state(A, 0);
+    rect(0, 0, 32, 32, 0xFFFF0000);
+    glr_list_end();
+    glr_execute();
+    expect("drawn over the movie", A, 10, 10, 0xFFFF0000);
+    expect("movie", A, 50, 50, 0xFF00FF00);
+}
+
 int main(void) {
     SDL_SetMainReady();
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -108,6 +135,7 @@ int main(void) {
     if (!gl_win_load() || !glr_init(0)) return 1;
     run(1);
     run(2);
+    vram_newer();
     GLenum e = glGetError();
     if (e) {
         printf("GL error %x\n", e);

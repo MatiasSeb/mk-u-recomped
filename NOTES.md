@@ -119,3 +119,6 @@ sceNetAdhoc* (31 total, ad-hoc multiplayer), sceGe_user (6), sceAtrac3plus (9).
   Only from its first pixel, with the same stride. Not done yet: framebuffers read
   back by the CPU or used as palettized textures, colour test, fog, doubled-alpha and absolute-difference
   blending.
+- Movies draw nothing: the game decodes to RAM and copies each picture over the displayed framebuffer with
+  `sceDmacMemcpy`. `gpu_vram_copied` marks that framebuffer: the window shows VRAM until the GE draws on it
+  again, and the FBO then restarts from VRAM. Copies smaller than the screen are only reported (`glr:` in the log).

@@ -41,10 +41,14 @@ void glr_list_end(void);  // a display list finished: may wait for the GPU side 
 // first time a framebuffer is drawn: start its FBO from VRAM (w x h pixels, RGBA)
 void glr_fb_init(uint32_t fb, int w, int h, const uint32_t *pixels);
 
+// ---- any thread
+// the game overwrote framebuffer `fb` in VRAM: until the next glr_fb_init its FBO is not what must be shown
+void glr_fb_vram_newer(uint32_t fb);
+
 // ---- GL thread
 int glr_init(int gles);  // 0 if the GL context cannot run the renderer
 void glr_execute(void);  // run everything recorded so far
-// draw framebuffer `fb` (480x272 PSP pixels) into the current GL viewport; 0 if no FBO for it
+// draw framebuffer `fb` (480x272 PSP pixels) into the current GL viewport; 0 if VRAM has to be shown instead
 int glr_present(uint32_t fb, int x, int y, int w, int h);
 // draw an RGBA image (software renderer output) into the viewport
 void glr_present_pixels(const uint32_t *px, int w, int h, int x, int y, int vw, int vh);

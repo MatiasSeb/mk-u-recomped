@@ -1524,6 +1524,7 @@ static GlrState g_glr_last;
 static int g_glr_have_last;
 static uint32_t g_glr_fbs[16];  // framebuffers whose FBO was started from VRAM
 static int g_glr_nfbs;
+static int g_glr_fb_restart[16];  // the game overwrote it in VRAM: draw over that, not over the old FBO
 // The same framebuffers when the game reads them as textures (parallel to g_glr_fbs)
 static struct {
     uint32_t stride, fmt;
@@ -1625,18 +1626,36 @@ static void glr_switched(void) {
     for (int k = 0; k < 16; k++)
         if (g_glr_fbtex[k].serial) glr_free_texture(g_glr_fbtex[k].serial);
     memset(g_glr_fbtex, 0, sizeof g_glr_fbtex);
+    memset(g_glr_fb_restart, 0, sizeof g_glr_fb_restart);
 }
 
-// The FBO of a framebuffer drawn for the first time starts with what VRAM holds.
+// The FBO of a framebuffer drawn for the first time, or after the game overwrote it, starts with what VRAM holds.
 static void glr_fb_first_use(const Target *t) {
     uint32_t fb = t->fb & 0x0FFFFFF0u;
-    for (int k = 0; k < g_glr_nfbs; k++)
-        if (g_glr_fbs[k] == fb) return;
-    if (g_glr_nfbs < 16) g_glr_fbs[g_glr_nfbs++] = fb;
+    int k = 0;
+    while (k < g_glr_nfbs && g_glr_fbs[k] != fb) k++;
+    if (k < g_glr_nfbs && !__atomic_exchange_n(&g_glr_fb_restart[k], 0, __ATOMIC_ACQUIRE)) return;
+    if (k == g_glr_nfbs && g_glr_nfbs < 16) g_glr_fbs[g_glr_nfbs++] = fb;
     static uint32_t px[480 * 272];
     for (int y = 0; y < 272; y++)
         for (int x = 0; x < 480; x++) px[y * 480 + x] = fb_read(t, x, y);
     glr_fb_init(fb, 480, 272, px);
+}
+
+// The game wrote n bytes at `dst` without the GE (guest thread). Movies are shown this way: every picture is
+// copied over the whole displayed framebuffer and nothing is drawn.
+// shortcut: only copies covering all 272 rows; smaller ones are reported, handle them if a game screen needs it
+void gpu_vram_copied(uint32_t dst, uint32_t n) {
+    if (!g_glr_active) return;
+    uint32_t lo = dst & 0x0FFFFFFFu;
+    for (int k = 0; k < g_glr_nfbs; k++) {
+        uint32_t size = g_glr_fbtex[k].stride * 272 * (g_glr_fbtex[k].fmt == 3 ? 4 : 2);
+        if (lo > g_glr_fbs[k] || lo + n < g_glr_fbs[k] + size) continue;
+        __atomic_store_n(&g_glr_fb_restart[k], 1, __ATOMIC_RELEASE);
+        glr_fb_vram_newer(g_glr_fbs[k]);
+        return;
+    }
+    glr_note_fb_access("memory copy (destination)", lo, lo + n);
 }
 
 static void glr_begin(const PixState *ps) {
