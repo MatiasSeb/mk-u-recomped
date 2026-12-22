@@ -114,5 +114,8 @@ sceNetAdhoc* (31 total, ad-hoc multiplayer), sceGe_user (6), sceAtrac3plus (9).
   calls (they are slow in WebGL).
 - Each PSP framebuffer is an FBO covering 512x512 PSP pixels at the render
   scale; PSP row 0 is GL row 0 (flipped only when presenting). An FBO starts
-  from what VRAM holds. Not done yet: framebuffers read back by the CPU or used
-  as textures, colour test, fog, doubled-alpha and absolute-difference blending.
+  from what VRAM holds. A framebuffer used as a texture (the fighters' shadows) is
+  copied from its FBO (`glr_fb_texture`) unless the CPU wrote over that VRAM since.
+  Only from its first pixel, with the same stride. Not done yet: framebuffers read
+  back by the CPU or used as palettized textures, colour test, fog, doubled-alpha and absolute-difference
+  blending.

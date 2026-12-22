@@ -756,10 +756,12 @@ typedef struct {
     uint32_t addr;
     float env[3];
     int clut_fmt, clut_shift, clut_mask, clut_off;
+    int from_fb;  // GPU renderer: `serial` is a copy of a framebuffer, there are no texels in `pix`
 } TexState;
 
 static void tex_state(TexState *t) {
     t->enabled = R(GE_TEXTUREMAPENABLE) & 1;
+    t->from_fb = 0;
     if (!t->enabled) return;
     t->fmt = (int)(R(GE_TEXFORMAT) & 0xF);
     t->swizzle = R(GE_TEXMODE) & 1;
@@ -974,8 +976,10 @@ static void tex_use(TexState *t, const TexEntry *e) {
 }
 
 static void glr_note_fb_access(const char *what, uint32_t lo, uint32_t hi);
+static int glr_texture_from_fb(TexState *t);
 
 static void tex_cache_lookup(TexState *t) {
+    if (g_glr_active && glr_texture_from_fb(t)) return;
     uint32_t key_fmt = (uint32_t)t->fmt | (uint32_t)t->swizzle << 8 | (uint32_t)t->stride << 16;
     uint32_t key_size = (uint32_t)t->w | (uint32_t)t->h << 16;
     uint32_t key_clut = (uint32_t)t->clut_fmt | (uint32_t)t->clut_shift << 4 | (uint32_t)t->clut_mask << 12 |
@@ -1520,6 +1524,79 @@ static GlrState g_glr_last;
 static int g_glr_have_last;
 static uint32_t g_glr_fbs[16];  // framebuffers whose FBO was started from VRAM
 static int g_glr_nfbs;
+// The same framebuffers when the game reads them as textures (parallel to g_glr_fbs)
+static struct {
+    uint32_t stride, fmt;
+    int drawn;           // drawn to since the last copy
+    int stale;           // the CPU wrote over it since it was drawn: VRAM is right
+    uint32_t serial;     // texture holding the copy, 0 if none
+    int w, h, tex_fmt;   // of that copy
+    uint32_t bytes, gen;
+    uint64_t vram_hash;  // of what VRAM held then: another value means the CPU wrote over it
+} g_glr_fbtex[16];
+
+static uint64_t vram_hash(uint32_t addr, uint32_t n) {
+    return (addr & 0x1FFFFFFF) + n <= GUEST_MEM_SIZE ? hash_bytes(host(addr), n) : 0;
+}
+
+static void glr_fb_drawn(const Target *t) {
+    uint32_t fb = t->fb & 0x0FFFFFF0u;
+    for (int k = 0; k < g_glr_nfbs; k++) {
+        if (g_glr_fbs[k] != fb) continue;
+        g_glr_fbtex[k].stride = t->fb_stride;
+        g_glr_fbtex[k].fmt = t->fb_fmt;
+        if (!g_glr_fbtex[k].drawn && g_glr_fbtex[k].serial)
+            g_glr_fbtex[k].vram_hash = vram_hash(g_glr_fbs[k], g_glr_fbtex[k].bytes);
+        g_glr_fbtex[k].drawn = 1;
+        g_glr_fbtex[k].stale = 0;
+        return;
+    }
+}
+
+// Render to texture (the fighters' shadows): the pixels are in an FBO, not in VRAM.
+static int glr_texture_from_fb(TexState *t) {
+    uint32_t addr = t->addr & 0x0FFFFFF0u;
+    if (t->fmt > 3 || t->swizzle || t->w > 512 || t->h > 512) return 0;
+    for (int k = 0; k < g_glr_nfbs; k++) {
+        if (g_glr_fbs[k] != addr) continue;
+        if (g_glr_fbtex[k].stride != (uint32_t)t->stride || (g_glr_fbtex[k].fmt == 3) != (t->fmt == 3) ||
+            g_glr_fbtex[k].stale)
+            return 0;
+        int same = g_glr_fbtex[k].serial && g_glr_fbtex[k].w == t->w && g_glr_fbtex[k].h == t->h &&
+                   g_glr_fbtex[k].tex_fmt == t->fmt;
+        if (!same || g_glr_fbtex[k].drawn || g_glr_fbtex[k].gen != g_tex_gen) {
+            uint32_t n = tex_bytes(t);
+            uint64_t h = vram_hash(addr, n);
+            if (g_glr_fbtex[k].serial && g_glr_fbtex[k].bytes == n && g_glr_fbtex[k].vram_hash != h) {
+                glr_free_texture(g_glr_fbtex[k].serial);
+                g_glr_fbtex[k].serial = 0;
+                g_glr_fbtex[k].stale = 1;
+                return 0;
+            }
+            if (!same) {
+                if (g_glr_fbtex[k].serial) glr_free_texture(g_glr_fbtex[k].serial);
+                g_glr_fbtex[k].serial = ++g_tex_serial;
+            }
+            if (!same || g_glr_fbtex[k].drawn)
+                glr_fb_texture(g_glr_fbtex[k].serial, addr, t->w, t->h, (int)g_glr_fbtex[k].fmt, t->fmt);
+            g_glr_fbtex[k].w = t->w;
+            g_glr_fbtex[k].h = t->h;
+            g_glr_fbtex[k].tex_fmt = t->fmt;
+            g_glr_fbtex[k].bytes = n;
+            g_glr_fbtex[k].gen = g_tex_gen;
+            g_glr_fbtex[k].vram_hash = h;
+            g_glr_fbtex[k].drawn = 0;
+        }
+        t->from_fb = 1;
+        t->pix = NULL;
+        t->serial = g_glr_fbtex[k].serial;
+        t->pw = t->w;
+        t->ph = t->h;
+        t->psx = t->psy = 1.f;
+        return 1;
+    }
+    return 0;
+}
 
 // The GPU renderer keeps framebuffers in FBOs: VRAM does not see what it
 // draws. Report (once per address) when the game reads a framebuffer region.
@@ -1545,6 +1622,9 @@ static void glr_note_fb_access(const char *what, uint32_t lo, uint32_t hi) {
 static void glr_switched(void) {
     g_glr_have_last = 0;
     g_glr_nfbs = 0;  // FBOs restart from VRAM
+    for (int k = 0; k < 16; k++)
+        if (g_glr_fbtex[k].serial) glr_free_texture(g_glr_fbtex[k].serial);
+    memset(g_glr_fbtex, 0, sizeof g_glr_fbtex);
 }
 
 // The FBO of a framebuffer drawn for the first time starts with what VRAM holds.
@@ -1563,14 +1643,15 @@ static void glr_begin(const PixState *ps) {
     const Target *t = &ps->tg;
     const TexState *x = &ps->tex;
     glr_fb_first_use(t);
+    glr_fb_drawn(t);
     GlrState g;
     memset(&g, 0, sizeof g);
     g.fb = t->fb;
     g.fb_stride = t->fb_stride;
     g.fb_fmt = t->fb_fmt;
     g.sx1 = (int16_t)t->sx1; g.sy1 = (int16_t)t->sy1; g.sx2 = (int16_t)t->sx2; g.sy2 = (int16_t)t->sy2;
-    if (x->enabled && x->pix && !ps->clear) {
-        if (!glr_has_texture(x->serial)) glr_texture(x->serial, x->pw, x->ph, x->pix);
+    if (x->enabled && (x->pix || x->from_fb) && !ps->clear) {
+        if (!x->from_fb && !glr_has_texture(x->serial)) glr_texture(x->serial, x->pw, x->ph, x->pix);
         g.tex_serial = x->serial;
         g.tex_linear = (uint8_t)x->linear;
         g.tex_clamp_u = (uint8_t)x->clamp_u;

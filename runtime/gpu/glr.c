@@ -25,7 +25,7 @@ int g_glr_active;
 // The GE thread writes into a private buffer and hands it over when a display
 // list ends; the GL thread takes everything handed over at each frame.
 
-enum { CMD_STATE = 1, CMD_DRAW, CMD_TEX, CMD_TEX_FREE, CMD_FB_INIT };
+enum { CMD_STATE = 1, CMD_DRAW, CMD_TEX, CMD_TEX_FREE, CMD_FB_INIT, CMD_FB_TEX };
 typedef struct {
     uint32_t type, size;  // size of the payload that follows
 } CmdHdr;
@@ -38,6 +38,9 @@ typedef struct {
 typedef struct {
     uint32_t fb, w, h;
 } FbHdr;
+typedef struct {
+    uint32_t serial, fb, w, h, fb_fmt, tex_fmt;
+} FbTexHdr;
 
 typedef struct {
     uint8_t *d;
@@ -163,6 +166,17 @@ void glr_fb_init(uint32_t fb, int w, int h, const uint32_t *pixels) {
     memcpy(f + 1, pixels, (size_t)w * (size_t)h * 4);
 }
 
+void glr_fb_texture(uint32_t serial, uint32_t fb, int w, int h, int fb_fmt, int tex_fmt) {
+    g_open_draw = -1;
+    FbTexHdr t = {serial, fb, (uint32_t)w, (uint32_t)h, (uint32_t)fb_fmt, (uint32_t)tex_fmt};
+    memcpy(cmd(CMD_FB_TEX, sizeof t), &t, sizeof t);
+}
+
+void glr_free_texture(uint32_t serial) {
+    g_open_draw = -1;
+    *(uint32_t *)cmd(CMD_TEX_FREE, 4) = serial;
+}
+
 void glr_list_end(void) {
     g_open_draw = -1;
     pthread_mutex_lock(&g_lock);
@@ -201,6 +215,8 @@ static struct {
     GLint tex_on, func, rgba, dbl, env, atest, afunc, aref, amask, srcfix, fixa, tex;
 } U;
 static GLint g_present_u_tex;
+static GLuint g_fbtex_prog, g_fbtex_fbo;
+static GLint g_fbtex_u_tex, g_fbtex_u_from, g_fbtex_u_to;
 
 #define FB_LOGICAL 512  // FBOs cover 512 x 512 PSP pixels
 typedef struct {
@@ -307,6 +323,28 @@ static const char *k_present_fs =
     "out vec4 o_col;\n"
     "void main() { o_col = vec4(texture(u_tex, v_uv).rgb, 1.0); }\n";
 
+// A framebuffer read as a texture: a copy, so that it can wrap and be sampled while its FBO is
+// drawn to. Same bits in another 16-bit format: pack as the framebuffer, unpack as the texture.
+static const char *k_fbtex_fs =
+    "uniform sampler2D u_tex;\n"
+    "uniform int u_from, u_to;\n"
+    "in vec2 v_uv;\n"
+    "out vec4 o_col;\n"
+    "void main() {\n"
+    "  vec4 c = texture(u_tex, v_uv);\n"
+    "  if (u_from != u_to) {\n"
+    "    int v;\n"
+    "    ivec4 e = ivec4(c * 255.0 + 0.5);\n"
+    "    if (u_from == 0) v = e.r >> 3 | (e.g >> 2) << 5 | (e.b >> 3) << 11;\n"
+    "    else if (u_from == 1) v = e.r >> 3 | (e.g >> 3) << 5 | (e.b >> 3) << 10 | (e.a >> 7) << 15;\n"
+    "    else v = e.r >> 4 | (e.g >> 4) << 4 | (e.b >> 4) << 8 | (e.a >> 4) << 12;\n"
+    "    if (u_to == 0) c = vec4(vec3(v & 31, v >> 5 & 63, v >> 11 & 31) / vec3(31.0, 63.0, 31.0), 1.0);\n"
+    "    else if (u_to == 1) c = vec4(vec3(v & 31, v >> 5 & 31, v >> 10 & 31) / 31.0, float(v >> 15 & 1));\n"
+    "    else c = vec4(v & 15, v >> 4 & 15, v >> 8 & 15, v >> 12 & 15) / 15.0;\n"
+    "  } else if (u_to == 0) c.a = 1.0;\n"
+    "  o_col = c;\n"
+    "}\n";
+
 // Some drivers (Apple's) judge completeness from the texture's own parameters
 // even when a sampler object is bound: give every texture a single level.
 static void tex_single_level(void) {
@@ -357,12 +395,17 @@ int glr_init(int gles) {
     g_prog = link(k_vs, k_fs, attribs, 3);
     static const char *const pattribs[] = {"a_pos", "a_uv"};
     g_present_prog = link(k_present_vs, k_present_fs, pattribs, 2);
-    if (!g_prog || !g_present_prog) return 0;
+    g_fbtex_prog = link(k_present_vs, k_fbtex_fs, pattribs, 2);
+    if (!g_prog || !g_present_prog || !g_fbtex_prog) return 0;
 #define LOC(n) U.n = glGetUniformLocation(g_prog, "u_" #n)
     LOC(tex_on); LOC(func); LOC(rgba); LOC(dbl); LOC(env); LOC(atest); LOC(afunc); LOC(aref); LOC(amask);
     LOC(srcfix); LOC(fixa); LOC(tex);
 #undef LOC
     g_present_u_tex = glGetUniformLocation(g_present_prog, "u_tex");
+    g_fbtex_u_tex = glGetUniformLocation(g_fbtex_prog, "u_tex");
+    g_fbtex_u_from = glGetUniformLocation(g_fbtex_prog, "u_from");
+    g_fbtex_u_to = glGetUniformLocation(g_fbtex_prog, "u_to");
+    glGenFramebuffers(1, &g_fbtex_fbo);
 
     glGenVertexArrays(1, &g_vao);
     glBindVertexArray(g_vao);
@@ -616,6 +659,47 @@ static void apply(const GlrState *st) {
     S.valid = 1;
 }
 
+static void fb_texture(const FbTexHdr *t) {
+    Fbo *f = fbo_get(t->fb);
+    GLuint tex = gpu_tex_get(t->serial);
+    if (!tex) {
+        glGenTextures(1, &tex);
+        gpu_tex_put(t->serial, tex);
+    }
+    int w = (int)t->w * g_scale, h = (int)t->h * g_scale;
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    tex_single_level();
+    glBindFramebuffer(GL_FRAMEBUFFER, g_fbtex_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+    glViewport(0, 0, w, h);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glColorMask(1, 1, 1, 1);
+    glUseProgram(g_fbtex_prog);
+    glBindTexture(GL_TEXTURE_2D, f->color);
+    glBindSampler(0, g_samplers[6]);  // nearest, clamped
+    glUniform1i(g_fbtex_u_tex, 0);
+    glUniform1i(g_fbtex_u_from, (GLint)t->fb_fmt);
+    glUniform1i(g_fbtex_u_to, (GLint)t->tex_fmt);
+    float u = (float)t->w / FB_LOGICAL, v = (float)t->h / FB_LOGICAL;
+    float q[16] = {-1, -1, 0, 0, 1, -1, u, 0, -1, 1, 0, v, 1, 1, u, v};
+    glBindVertexArray(g_present_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, g_present_vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof q, q, GL_STREAM_DRAW);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    // back to drawing
+    glBindTexture(GL_TEXTURE_2D, g_blank);
+    glUseProgram(g_prog);
+    glBindVertexArray(g_vao);
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glEnable(GL_SCISSOR_TEST);
+    S.valid = 0;
+    S.tex = g_blank;
+}
+
 static uint8_t *g_verts;  // all vertices of one execute, uploaded at once
 static size_t g_verts_cap;
 
@@ -698,6 +782,7 @@ void glr_execute(void) {
             gpu_tex_del(serial);
             break;
         }
+        case CMD_FB_TEX: fb_texture(p); break;
         case CMD_FB_INIT: {  // VRAM contents -> FBO (drawn as a textured quad at the FBO's scale)
             FbHdr *fh = p;
             Fbo *f = fbo_get(fh->fb);

@@ -33,6 +33,10 @@ void glr_state(const GlrState *s);
 int glr_has_texture(uint32_t serial);
 void glr_texture(uint32_t serial, int w, int h, const uint32_t *pixels);
 GlrVtx *glr_vertices(int prim, int n);  // room for n vertices of the current draw
+// texture `serial` = the top left w x h pixels of framebuffer `fb` as drawn so far. The PSP reinterprets
+// the bits when the texture format is not the framebuffer's (both 0..3: 565, 5551, 4444, 8888).
+void glr_fb_texture(uint32_t serial, uint32_t fb, int w, int h, int fb_fmt, int tex_fmt);
+void glr_free_texture(uint32_t serial);  // one made by glr_fb_texture
 void glr_list_end(void);  // a display list finished: may wait for the GPU side to catch up
 // first time a framebuffer is drawn: start its FBO from VRAM (w x h pixels, RGBA)
 void glr_fb_init(uint32_t fb, int w, int h, const uint32_t *pixels);
