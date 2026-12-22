@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "func_table.h"
+#include "gpu/glr.h"
 #include "gpu/gpu.h"
 #include "hle/hle.h"
 #include "recomp.h"
@@ -98,9 +99,12 @@ static void hold(const char *s) {
     g_analog_y = (uint8_t)y;
 }
 
+static void live_tick(const char *dir);
+
 // INPUT="120:START,120.3:,125:CROSS" sets the held buttons at given guest times.
 // Called from the headless loop and from the frontend's frame callback.
 void script_tick(void) {
+    if (getenv("LIVE")) live_tick(getenv("LIVE"));
     // apply at most one event per tick so that a press is never swallowed by
     // its own release when ticks are far apart (e.g. a throttled browser tab)
     static int next;
@@ -126,7 +130,10 @@ static void save_shot(const char *dir, int n) {
     snprintf(path, sizeof path, "%s/shot_%03d.ppm", dir, n);
     FILE *f = fopen(path, "wb");
     if (!f) return;
-    int S = gpu_scanout_scaled(g_display.fb_addr, g_display.stride, g_display.format, px, 4);
+    int S = 0;
+    // with the GPU renderer the picture is not in guest RAM (we are on the thread that owns the GL context)
+    if (!g_glr_active || !glr_read_fb(g_display.fb_addr, px, &S))
+        S = gpu_scanout_scaled(g_display.fb_addr, g_display.stride, g_display.format, px, 4);
     if (!S) {
         frontend_scanout(px);
         S = 1;
@@ -364,7 +371,6 @@ int main(int argc, char **argv) {
             usleep(10000);
             double now = (double)hle_time_us() / 1e6;
             script_tick();
-            if (getenv("LIVE")) live_tick(getenv("LIVE"));
             int t = (int)now;
             if (t == last_sec) continue;
             last_sec = t;

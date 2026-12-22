@@ -58,6 +58,7 @@ sirven con este juego.
 capturas. Cada nombre usa su propia `ms0`, así que no toca las partidas del jugador (`run/ms0`).
 Con `LIVE=.` la corrida además obedece a `python tools/debug/live.py run/<nombre> CROSS:0.15,:1 SUP:2`
 (botones:segundos; `SUP`/`SDOWN`/`SLEFT`/`SRIGHT` son el stick) y deja una captura por argumento.
+`LIVE` también funciona con ventana y GPU (`HIDDEN_WINDOW=1` para no mostrarla).
 
 ## Notas
 

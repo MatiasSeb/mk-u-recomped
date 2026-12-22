@@ -146,7 +146,7 @@ static void frame(void) {
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) exit(0);
 #endif
     }
-    if (!getenv("INPUT")) {
+    if (!getenv("INPUT") && !getenv("LIVE")) {
         g_buttons = ui_input_mask();
         ui_input_stick(&g_analog_x, &g_analog_y);
     }
