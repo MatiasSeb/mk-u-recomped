@@ -139,6 +139,36 @@ static void leaving(void) {
     CHECK(g_after_death == 0);
 }
 
+// The scheduler calls a hook before each resume; it may kill the proc (its owner is gone).
+static int g_hook_kills, g_hooks;
+static void hook(Ctx *c) {
+    g_hooks++;
+    c->r[29] -= 16;
+    if (g_hook_kills) {
+        die_deep(c, 2);
+        g_after_death++;
+    }
+    c->r[29] += 16;
+}
+void call_indirect(Ctx *c, uint32_t addr) { CHECK(addr == 0x1234); hook(c); }
+static void hooks(void) {
+    static Ctx c;
+    c.r[29] = 0x9000;
+    g_body = body_yields;
+    new_proc(7);
+    g_trace[7] = 0;
+    for (g_hook_kills = 0; g_hook_kills < 2; g_hook_kills++) {
+        mem_w32(CURRENT_PROC, PROC(7));
+        int died = coro_hook(&c, 0x1234);
+        CHECK(died == g_hook_kills);
+        CHECK(c.r[29] == 0x9000);
+        if (!died) tick(&c, 7, RESUME);  // leaves it waiting: killed next time with a live fiber
+    }
+    CHECK(g_hooks == 2 && g_trace[7] == 1);
+    tick(&c, 7, RESUME);  // the address is reused by a new proc
+    CHECK(g_trace[7] == 2);
+}
+
 static size_t private_bytes(void) {
     PROCESS_MEMORY_COUNTERS_EX m = {.cb = sizeof m};
     GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&m, sizeof m);
@@ -210,6 +240,7 @@ int main(void) {
     interleaved();
     copied_stack();
     leaving();
+    hooks();
     no_leaks();
     mode_change();
     misuse();

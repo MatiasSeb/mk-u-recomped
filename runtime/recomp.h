@@ -104,6 +104,7 @@ void hle_call(Ctx *c, uint32_t import_index);
 #define HOST_SETJMP(b) setjmp(b)
 #endif
 jmp_buf *guest_jmpbuf(Ctx *c, uint32_t guest);  // coro.c
+int coro_hook(Ctx *c, uint32_t hook);  // 1 if the hook killed the proc that was about to run
 void coro_resume(Ctx *c);
 void interp_run(Ctx *c, uint32_t pc);  // interp.c: code generated in guest RAM
 void vfpu_exec(Ctx *c, uint32_t pc, uint32_t insn);

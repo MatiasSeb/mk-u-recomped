@@ -191,6 +191,9 @@ COROUTINES = {0x089E0644, 0x089E0794, 0x089E0D3C, 0x089E0A98, 0x089E1024, 0x089E
               0x089E0764, 0x089E0D08, 0x08A4BDE8}
 CORO_RESUME = {0x089E0794, 0x089E0D3C}  # end in "jr saved_ra", into the middle of a function
 SETJMP = 0x08A4BD84
+# The scheduler calls a hook before it resumes a proc, and the hook may kill that proc. "die" then goes
+# on after the call that would have run it: address of the hook's jalr -> where to go on.
+CORO_HOOK = {0x089E04E0: 0x089E0550}
 
 
 class FunctionEmitter:
@@ -241,6 +244,7 @@ class FunctionEmitter:
             if i.op == "jr" and i.addr in p.jump_tables:
                 labels.update(t for t in p.jump_tables[i.addr] if self.inside(t))
         labels |= {a for a in p.internal_labels if self.inside(a)}
+        labels |= {to for at, to in CORO_HOOK.items() if self.inside(at)}
 
         orig = "_orig" if self.start in COROUTINES else ""
         out.append(f"void {self.fname(self.start)}{orig}(Ctx *c) {{")
@@ -304,6 +308,9 @@ class FunctionEmitter:
             return f"{{ {t} {ds} switch (t) {{ {cases} default: call_indirect(c, t); return; }} }}"
         if op == "jalr":
             rd = i.rd or 31
+            if i.addr in CORO_HOOK:
+                return (f"{{ uint32_t t = {R(i.rs)}; {R(rd)} = {i.addr + 8:#010x}u; {ds} "
+                        f"if (coro_hook(c, t)) goto L_{CORO_HOOK[i.addr]:08X}; }}")
             return (f"{{ uint32_t t = {R(i.rs)}; {R(rd)} = {i.addr + 8:#010x}u; {ds} "
                     f"call_indirect(c, t); }}")
         # conditional branches

@@ -35,6 +35,7 @@ static void *g_sched;  // fiber of the thread that runs the scheduler
 typedef struct { uint32_t guest; jmp_buf host; } JumpBuf;
 static JumpBuf g_jump[8];
 static JumpBuf *g_pending_jump;
+static jmp_buf *g_hook;  // set while the scheduler runs a proc's hook
 
 static void drop(Coro *co) {
     for (Coro **l = &g_coros; *l; l = &(*l)->next)
@@ -121,10 +122,32 @@ static void leave(Ctx *c, RecompFunc orig) {  // the proc's stack is abandoned
     to_sched();
 }
 
+// The hook runs on the scheduler's stack, before the proc: there is no fiber to leave.
+int coro_hook(Ctx *c, uint32_t hook) {
+    jmp_buf j;
+    uint32_t sp = c->r[29];
+    g_hook = &j;
+    int died = HOST_SETJMP(j);
+    if (!died) call_indirect(c, hook);
+    else c->r[29] = sp;
+    g_hook = NULL;
+    return died;
+}
+
+static void die(Ctx *c, RecompFunc orig) {
+    if (g_running || !g_hook) {
+        leave(c, orig);
+        return;
+    }
+    orig(c);
+    longjmp(*g_hook, 1);
+}
+
 #define ORIG(a) void f_##a##_orig(Ctx *c)
 #define START(a) ORIG(a); void f_##a(Ctx *c) { start(c, f_##a##_orig); }
 #define RESUME(a) ORIG(a); void f_##a(Ctx *c) { if (fresh()) start(c, f_##a##_orig); else f_##a##_orig(c); }
 #define YIELD(a) ORIG(a); void f_##a(Ctx *c) { yield(c, f_##a##_orig); }
+#define DIE(a) ORIG(a); void f_##a(Ctx *c) { die(c, f_##a##_orig); }
 #define LEAVE(a) ORIG(a); void f_##a(Ctx *c) { leave(c, f_##a##_orig); }
 
 START(089E0644)   // procs with no stack of their own: always start over
@@ -132,7 +155,7 @@ RESUME(089E0794)  // stack copied out to the proc
 RESUME(089E0D3C)  // private stack
 YIELD(089E0A98)
 YIELD(089E1024)
-LEAVE(089E0578)   // die
+DIE(089E0578)
 LEAVE(089E0614)   // continue as another function
 LEAVE(089E0764)
 LEAVE(089E0D08)
@@ -152,6 +175,7 @@ jmp_buf *guest_jmpbuf(Ctx *c, uint32_t guest) {
 ORIG(08A4BDE8);
 void f_08A4BDE8(Ctx *c) {
     uint32_t guest = c->r[4];
+    g_hook = NULL;  // its frame is gone if a hook called this
     for (unsigned k = 0; k < sizeof g_jump / sizeof *g_jump; k++)
         if (g_jump[k].guest == guest && guest) {
             f_08A4BDE8_orig(c);
