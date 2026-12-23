@@ -149,21 +149,6 @@ void sceKernelPrintf(Ctx *c) {
     RET(0);
 }
 
-// ---------------------------------------------------------------- interrupts
-
-static uint32_t g_intr_enabled = 1;
-void sceKernelCpuSuspendIntr(Ctx *c) {
-    RET(g_intr_enabled);
-    g_intr_enabled = 0;
-}
-void sceKernelCpuResumeIntr(Ctx *c) {
-    g_intr_enabled = ARG(0);
-    RET(0);
-}
-
-void sceKernelCpuResumeIntrWithSync(Ctx *c) { sceKernelCpuResumeIntr(c); }
-void sceKernelIsCpuIntrEnable(Ctx *c) { RET(g_intr_enabled); }
-
 // ---------------------------------------------------------------- modules
 // The game loads Sony's own libraries from USRDIR (sascore, atrac, mpeg...).
 // Their exports are implemented here as HLE, so loading just succeeds.

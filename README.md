@@ -53,6 +53,7 @@ sirven con este juego.
 - `test_savedata`: guardar, cargar, sobrescribir, borrar y fallos de escritura, en una carpeta real.
 - `test_input`: el stick analógico, con un mando virtual de SDL.
 - `test_glr`: el renderer GPU al usar como textura lo que se acaba de dibujar (sombras). Necesita OpenGL 3.3.
+- `test_thread`: ningún otro hilo corre mientras el juego tiene las interrupciones apagadas.
 - `test_coro`: yields anidados, muerte de procs (también desde el gancho previo del planificador), fugas de memoria, `longjmp` y usos inválidos.
 
 `tools/debug/go.sh <nombre> <segundos> INPUT="..."` hace una corrida sin ventana con

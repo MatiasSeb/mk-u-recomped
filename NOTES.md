@@ -122,3 +122,16 @@ sceNetAdhoc* (31 total, ad-hoc multiplayer), sceGe_user (6), sceAtrac3plus (9).
 - Movies draw nothing: the game decodes to RAM and copies each picture over the displayed framebuffer with
   `sceDmacMemcpy`. `gpu_vram_copied` marks that framebuffer: the window shows VRAM until the GE draws on it
   again, and the FBO then restarts from VRAM. Copies smaller than the screen are only reported (`glr:` in the log).
+
+## MK Unchained: Konquest data (ULUS-10102 v1.03, guest addresses)
+
+- Realm table 0x08B7A9DC, 20 bytes each: asset list, missions, .mko, dialog .mko, name. 0-2 er0/er1/er2 Earthrealm,
+  3 nr1 Netherrealm, 4 cr1 Chaosrealm, 5 ow1 Outworld, 6 or1 Orderrealm, 7 ed1 Edenia, 8 nx1 Nexus.
+- Profile P = *(0x08AFEE40): +76/+80/+84 position, +88 heading, +93 realm, +94 previous realm. 0x089DA2B8 changes realm,
+  0x089DA354 changes and loads. Set before entering Konquest, these bytes start it in any realm.
+- Context K = *(0x08D9646C): +248 hero, +344 realm, object lists +48 (triggers, people), +52 (active), +756 (pickups).
+- Object: +8 definition (+8/+12/+16 position, +20 radius, +24 script, +28 enabled), +12 name, +20 id, +36 flags (bit 0 forces the
+  trigger, 0x80 disabled). Forced triggers run out of story order: confirm any failure in normal play.
+- Interiors hide the compass and calendar but are still walked with the analog stick; the d-pad opens the inventory.
+- `SCREAM Error: cause 124` = the sound library was asked for its lock with interrupts off (0x08A64F78). It came from the
+  runtime switching threads inside malloc's sceKernelCpuSuspendIntr; `tests/test_thread.c` covers it.

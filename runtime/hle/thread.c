@@ -196,6 +196,19 @@ static int g_in_intr;
 void hle_intr_enter(void) { g_in_intr++; }
 void hle_intr_leave(void) { g_in_intr--; }
 
+// sceKernelCpuSuspendIntr: until it is resumed, neither interrupt handlers nor other threads may run.
+static uint32_t g_intr_enabled = 1;
+void sceKernelCpuSuspendIntr(Ctx *c) {
+    RET(g_intr_enabled);
+    g_intr_enabled = 0;
+}
+void sceKernelCpuResumeIntr(Ctx *c) {
+    g_intr_enabled = ARG(0);
+    RET(0);
+}
+void sceKernelCpuResumeIntrWithSync(Ctx *c) { sceKernelCpuResumeIntr(c); }
+void sceKernelIsCpuIntrEnable(Ctx *c) { RET(g_intr_enabled); }
+
 // Idling until guest time `wake`. Timed waits can overshoot by a lot on some hosts (Windows rounds them
 // to its timer tick, up to 15.6 ms: a missed vblank each time, the game in slow motion), so the overshoot
 // is measured (its 90th percentile), the wait ends that much early and the rest is spent polling with the lock released.
@@ -283,6 +296,11 @@ void sched_wake_idle(void) {
 // Called with g_big held by `self` (which may be waiting, dormant or dead).
 static void reschedule(Thread *self) {
     if (g_in_intr) return;
+    // Interrupts off: whatever is pending happens at the first call after they are back on. A thread that
+    // blocks anyway must let the others go on, so the state is its own and comes back with it.
+    if (!g_intr_enabled && self->status == ST_RUNNING) return;
+    uint32_t intr = g_intr_enabled;
+    g_intr_enabled = 1;
     for (;;) {
         gpu_run_interrupts(&self->ctx);  // GE finish/signal callbacks
         run_vblank_handlers(&self->ctx);
@@ -292,6 +310,7 @@ static void reschedule(Thread *self) {
             if (next == self) {
                 self->status = ST_RUNNING;
                 g_cur = self;
+                g_intr_enabled = intr;
                 return;
             }
             if (g_cur == self) g_cur = next;
