@@ -12,9 +12,20 @@ traducido (`build/gen/`), ni binarios compilados con él.
     tools/build_win.sh <ruta a PSP_GAME/SYSDIR/BOOT.BIN>   # la primera vez
     tools/build_win.sh                                      # después de cambiar código
 
-Descarga SDL2 y FFmpeg, traduce el ejecutable, corre los tests y deja `build/native/mku.exe`.
-Requisitos en la cabecera del script. Jugar: `mku.exe build/gen/image.bin <juego.iso>`;
-las partidas quedan en `ms0/` del directorio actual. F1 abre los ajustes.
+Descarga SDL2 y FFmpeg, traduce el ejecutable, corre los tests y deja `build/native/mku.exe` y el launcher,
+`build/native/MK Unchained.exe`. Requisitos en la cabecera del script.
+
+## Jugar
+
+Abre `MK Unchained.exe`. Busca el ISO en `game/` (aquí o en la carpeta de arriba) y comprueba que sea la versión correcta.
+Tiene que quedarse en `build/native`; para abrirlo desde otro lugar, *Disco y ayuda > Crear en el escritorio* hace un acceso directo.
+
+- Mientras se juega se oculta, y vuelve al cerrar el juego. Si el juego falla, muestra el final del registro (`run/jugar.log`).
+- Las partidas quedan en `run/ms0/`, los respaldos en `run/respaldos/`, las texturas en `run/textures/ULUS10102/`.
+- Imagen, sonido y controles se guardan en los mismos archivos que usa F1 dentro del juego (`run/ms0/tkdr-*.cfg`).
+- El fondo y el logo se leen del ISO al abrir; no hay arte del juego en el repositorio. El ícono es propio (`launcher/icon.py`).
+
+Sin launcher: `mku.exe build/gen/image.bin <juego.iso>`; usa `ms0/` del directorio actual.
 
 ## Controles por defecto
 
@@ -53,6 +64,7 @@ sirven con este juego.
 - `test_savedata`: guardar, cargar, sobrescribir, borrar y fallos de escritura, en una carpeta real.
 - `test_input`: el stick analógico, con un mando virtual de SDL.
 - `test_glr`: el renderer GPU al usar como textura lo que se acaba de dibujar (sombras). Necesita OpenGL 3.3.
+- `test_launcher`: lectura del ISO (también dañado), ajustes viejos y nuevos, respaldos y restauración con fallos.
 - `test_thread`: ningún otro hilo corre mientras el juego tiene las interrupciones apagadas.
 - `test_coro`: yields anidados, muerte de procs (también desde el gancho previo del planificador), fugas de memoria, `longjmp` y usos inválidos.
 
@@ -61,6 +73,9 @@ capturas. Cada nombre usa su propia `ms0`, así que no toca las partidas del jug
 Con `LIVE=.` la corrida además obedece a `python tools/debug/live.py run/<nombre> CROSS:0.15,:1 SUP:2`
 (botones:segundos; `SUP`/`SDOWN`/`SLEFT`/`SRIGHT` son el stick) y deja una captura por argumento.
 `LIVE` también funciona con ventana y GPU (`HIDDEN_WINDOW=1` para no mostrarla).
+
+El launcher acepta `LAUNCHER_RUN=<carpeta>` para no tocar `run/`, y `LAUNCHER_SHOT="página,archivo.png[,AxB]"` para
+dibujar una sección (0-5) en un PNG sin abrir ventana.
 
 ## Notas
 

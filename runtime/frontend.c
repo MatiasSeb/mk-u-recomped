@@ -12,6 +12,7 @@
 #include "gpu/glr.h"
 #include "gpu/gpu.h"
 #include "hle/hle.h"
+#include "ui/settings.h"
 
 #ifdef __EMSCRIPTEN__
 #include <GLES3/gl3.h>
@@ -31,6 +32,7 @@
 #endif
 
 extern uint32_t g_buttons;
+extern Settings g_settings;  // ui/ui.cpp
 extern uint8_t g_analog_x, g_analog_y;
 
 void ui_init(SDL_Window *win, SDL_Renderer *ren, int gles);
@@ -66,7 +68,11 @@ void audio_pull(int16_t *out, int frames);
 
 static void audio_cb(void *ud, Uint8 *stream, int len) {
     (void)ud;
-    audio_pull((int16_t *)stream, len / 4);
+    int16_t *s = (int16_t *)stream;
+    audio_pull(s, len / 4);
+    int vol = g_settings.volume;
+    if (vol < 100)
+        for (int i = 0; i < len / 2; i++) s[i] = (int16_t)(s[i] * vol / 100);
 }
 
 static SDL_Window *win;
@@ -294,6 +300,9 @@ void frontend_run(void) {
     }
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     if (getenv("UI_PREVIEW")) SDL_SetHint(SDL_HINT_VIDEODRIVER, "offscreen");
+    settings_load(&g_settings, SETTINGS_FILE);
+    int pos = SDL_WINDOWPOS_CENTERED_DISPLAY(g_settings.display < SDL_GetNumVideoDisplays() ? g_settings.display : 0);
+    int win_w = g_settings.width, win_h = win_w * 272 / 480;
     int gles = 0;
     if (!getenv("UI_PREVIEW") && !getenv("NO_GL")) {  // OpenGL ES 3 (WebGL 2) on the web, GL 3.3 core natively
 #ifdef __EMSCRIPTEN__
@@ -309,7 +318,7 @@ void frontend_run(void) {
 #endif
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
         // HIDDEN_WINDOW=1: GPU renderer without showing a window (tests with GL_SHOTS)
-        win = SDL_CreateWindow("MK Unchained", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 544,
+        win = SDL_CreateWindow("MK Unchained", pos, pos, win_w, win_h,
                                SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_OPENGL |
                                    (getenv("HIDDEN_WINDOW") ? SDL_WINDOW_HIDDEN : 0));
         if (win) glc = SDL_GL_CreateContext(win);
@@ -332,10 +341,12 @@ void frontend_run(void) {
         }
     }
     if (!glc) {
-        win = SDL_CreateWindow("MK Unchained", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 960, 544,
+        win = SDL_CreateWindow("MK Unchained", pos, pos, win_w, win_h,
                                SDL_WINDOW_RESIZABLE | (getenv("UI_PREVIEW") ? 0 : SDL_WINDOW_ALLOW_HIGHDPI));
         ren = SDL_CreateRenderer(win, -1, getenv("UI_PREVIEW") ? SDL_RENDERER_SOFTWARE : SDL_RENDERER_PRESENTVSYNC);
     }
+    if (g_settings.fullscreen && !getenv("HIDDEN_WINDOW") && !getenv("UI_PREVIEW"))
+        SDL_SetWindowFullscreen(win, SDL_WINDOW_FULLSCREEN_DESKTOP);
     ui_init(win, ren, gles);
     gpu_glr_available(glc != NULL);
     SDL_AudioSpec want = {.freq = 44100, .format = AUDIO_S16SYS, .channels = 2, .samples = 1024, .callback = audio_cb};

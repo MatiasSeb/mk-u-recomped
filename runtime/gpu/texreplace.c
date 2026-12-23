@@ -2,7 +2,7 @@
 // same keys ("<16 hex cachekey><8 hex hash>"), same hash algorithms (quick,
 // xxh32, xxh64), and textures.ini [options] / [hashes].
 //
-//   TEX_DIR  (default "textures/ULUS10139"): the pack folder
+//   TEX_DIR  (default "textures/ULUS10102"): the pack folder
 //   TEX_DUMP=1: save every new texture as PNG into TEX_DIR/new/
 #include <ctype.h>
 #include <dirent.h>
@@ -225,7 +225,7 @@ static void texrep_init(void) {
     g_init = 1;
     for (int i = 0; i < g_nentries; i++) free(g_entries[i].file);
     g_nentries = 0;
-    snprintf(g_dir, sizeof g_dir, "%s", getenv("TEX_DIR") ? getenv("TEX_DIR") : "textures/ULUS10139");
+    snprintf(g_dir, sizeof g_dir, "%s", getenv("TEX_DIR") ? getenv("TEX_DIR") : "textures/ULUS10102");
     g_dump = getenv("TEX_DUMP") != NULL;
     load_ini();
     scan_dir(g_dir, "");

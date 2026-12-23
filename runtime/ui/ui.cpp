@@ -9,6 +9,7 @@
 #include "../../third_party/imgui/backends/imgui_impl_sdlrenderer2.h"
 #include "../../third_party/imgui/imgui.h"
 #include "input.h"
+#include "settings.h"
 #include "touch.h"
 
 static SDL_Renderer *g_ren;
@@ -16,9 +17,10 @@ static SDL_Window *g_win;
 static bool g_open;
 static int g_capture_action = -1;  // action waiting for an input to bind
 static bool g_capture_armed;  // wait until everything is released first
-static bool g_show_fps;  // F2
+extern "C" { Settings g_settings = SETTINGS_DEFAULTS; }
 extern "C" int g_fps_game, g_fps_display;
-static void video_load();
+static void video_apply();
+static void video_save();
 
 extern "C" {
 
@@ -26,7 +28,7 @@ extern "C" {
 void ui_init(SDL_Window *win, SDL_Renderer *ren, int gles) {
     g_ren = ren;
     g_win = win;
-    if (getenv("SHOW_FPS")) g_show_fps = true;  // F2 from the start (recordings)
+    if (getenv("SHOW_FPS")) g_settings.fps = 1;  // F2 from the start (recordings)
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO &io = ImGui::GetIO();
@@ -41,7 +43,7 @@ void ui_init(SDL_Window *win, SDL_Renderer *ren, int gles) {
         ImGui_ImplOpenGL3_Init(gles ? "#version 300 es" : "#version 330 core");
     }
     input_load();
-    video_load();
+    video_apply();
     touch_load();
 }
 
@@ -60,11 +62,14 @@ int ui_event(SDL_Event *e) {
          (e->key.keysym.sym == SDLK_RETURN && (e->key.keysym.mod & KMOD_ALT)))) {
         bool fs = SDL_GetWindowFlags(g_win) & SDL_WINDOW_FULLSCREEN_DESKTOP;
         SDL_SetWindowFullscreen(g_win, fs ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+        g_settings.fullscreen = !fs;
+        video_save();
         return 1;
     }
 #endif
     if (e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_F2 && !e->key.repeat) {
-        g_show_fps = !g_show_fps;
+        g_settings.fps = !g_settings.fps;
+        video_save();
         return 1;
     }
     if (e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_F1 && !e->key.repeat) {
@@ -105,23 +110,18 @@ void texrep_request_dump(int on);
 void texrep_status(int *replacements, int *dumping, const char **dir);
 }
 
-// ms0/tkdr-video.cfg: "scale=N"
-static void video_load() {
-    if (getenv("RENDER_SCALE")) return;  // the command line wins
-    FILE *f = fopen("ms0/tkdr-video.cfg", "r");
-    if (!f) return;
-    int n, gpu = 1;
-    if (fscanf(f, "scale=%d gpu=%d", &n, &gpu) >= 1) gpu_set_render_scale(n);
-    gpu_set_gpu_renderer(gpu);
-    fclose(f);
+// g_settings was read before the window was created (frontend.c)
+static void video_apply() {
+    if (getenv("RENDER_SCALE")) {  // the command line wins
+        g_settings.scale = gpu_render_scale();
+        return;
+    }
+    gpu_set_render_scale(g_settings.scale);
+    gpu_set_gpu_renderer(g_settings.gpu);
 }
 
-static void video_save(int scale) {
-    FILE *f = fopen("ms0/tkdr-video.cfg", "w");
-    if (!f) return;
-    fprintf(f, "scale=%d gpu=%d\n", scale, gpu_renderer_wanted());
-    fclose(f);
-    web_persist();
+static void video_save() {
+    if (settings_save(&g_settings, SETTINGS_FILE)) web_persist();
 }
 
 static void video_tab() {
@@ -129,13 +129,13 @@ static void video_tab() {
     int gpu = gpu_renderer_wanted();
     ImGui::Text("Renderer");
     if (ImGui::RadioButton("GPU (OpenGL / WebGL)", gpu)) {
-        gpu_set_gpu_renderer(1);
-        video_save(cur);
+        gpu_set_gpu_renderer(g_settings.gpu = 1);
+        video_save();
     }
     ImGui::SameLine();
     if (ImGui::RadioButton("Software", !gpu)) {
-        gpu_set_gpu_renderer(0);
-        video_save(cur);
+        gpu_set_gpu_renderer(g_settings.gpu = 0);
+        video_save();
     }
     ImGui::Separator();
     ImGui::Text("Internal resolution");
@@ -143,12 +143,15 @@ static void video_tab() {
         char label[48];
         snprintf(label, sizeof label, "%dx  (%dx%d)%s", n, 480 * n, 272 * n, n == 1 ? "  PSP" : "");
         if (ImGui::RadioButton(label, cur == n)) {
-            gpu_set_render_scale(n);
-            video_save(n);
+            gpu_set_render_scale(g_settings.scale = n);
+            video_save();
         }
     }
     ImGui::TextDisabled(gpu ? "Rendered by the graphics card: high scales are cheap."
                             : "Software renderer: higher scales need a fast CPU.");
+    ImGui::Separator();
+    ImGui::SliderInt("Volume", &g_settings.volume, 0, 100, "%d%%", ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui::IsItemDeactivatedAfterEdit()) video_save();
 }
 
 static void textures_tab() {
@@ -280,7 +283,7 @@ static ImGuiTabItemFlags preview_tab(const char *name) {
 
 extern "C" void ui_draw(void) {
     bool touch = !g_open && touch_visible();
-    if (!g_open && !touch && !g_show_fps) return;
+    if (!g_open && !touch && !g_settings.fps) return;
     if (g_ren) ImGui_ImplSDLRenderer2_NewFrame();
     else ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
@@ -289,7 +292,7 @@ extern "C" void ui_draw(void) {
         ImVec2 ds = ImGui::GetIO().DisplaySize;
         touch_draw(ImGui::GetBackgroundDrawList(), ds.x, ds.y);
     }
-    if (g_show_fps) {  // game frames / display frames in the last second
+    if (g_settings.fps) {  // game frames / display frames in the last second
         char t[48];
         snprintf(t, sizeof t, "%d fps  (display %d)", g_fps_game, g_fps_display);
         ImDrawList *dl = ImGui::GetForegroundDrawList();
@@ -322,7 +325,7 @@ extern "C" void ui_draw(void) {
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("About", nullptr, preview_tab("About"))) {
-                ImGui::TextWrapped("Static recompilation of Tekken: Dark Resurrection. Runs from your own dump only.");
+                ImGui::TextWrapped("Static recompilation of Mortal Kombat: Unchained. Runs from your own dump only.");
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();
