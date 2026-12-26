@@ -1,4 +1,4 @@
-# mku-recomp
+# Mortal Kombat: Unchained Recomped
 
 *Mortal Kombat: Unchained* (PSP, ULUS-10102 v1.03) recompilado para correr nativo en Windows.
 Derivado de [tkdr-recomp](https://github.com/gasparegas/tkdr-recomp) (MIT), cuyo README está en
@@ -11,7 +11,7 @@ traducido (`build/gen/`), ni binarios compilados con él.
 
 Necesitas tu propio ISO del juego (USA, ULUS-10102 v1.03), Windows 10 u 11 de 64 bits y una gráfica con OpenGL 3.3.
 
-1. Baja `MK-Unchained-Recomp-v…-windows-x64.zip` de Releases y descomprímelo **entero** en una carpeta tuya.
+1. Baja `MK-Unchained-Recomp-v…-windows-x64.zip` de [Releases](https://github.com/MatiasSeb/mk-u-recomped/releases/latest) y descomprímelo **entero** en una carpeta tuya.
 2. Abre `MK Unchained.exe`. Si sale SmartScreen: *Más información > Ejecutar de todas formas* (no tiene firma digital).
 3. **Elegir ISO...**, **INSTALAR** y **JUGAR**.
 
@@ -49,6 +49,14 @@ Sin launcher: `mku.exe build/gen/image.bin <juego.iso>`; usa `ms0/` del director
 Lleva el launcher, el runtime ya compilado (`motor/lib`), el traductor, y clang y Python recortados. `launcher/instalar.py` hace
 el resto en el PC del jugador. **Solo se publica ese ZIP**: `build/` y una carpeta ya instalada contienen código del juego. El
 script se detiene si encuentra archivos del juego o rutas locales, y antes de comprimir prueba el compilador recortado.
+
+## RecompLauncher
+
+El ZIP trae `recomplauncher.json`, con el que [RecompLauncher](https://recomplauncher.com) pide el ISO, arma el juego, lo abre y
+respalda las partidas. Usa dos modos sin ventana del launcher:
+
+- `"MK Unchained.exe" --prepare --game=<iso>`: arma el juego. Imprime `progress <0-1> <texto>`, o `wrong-input game <motivo>`.
+- `"MK Unchained.exe" --play --game=<iso>`: abre el juego y termina con su código de salida.
 
 ## Controles por defecto
 

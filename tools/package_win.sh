@@ -16,7 +16,7 @@ rm -rf "$D" "dist/$NAME.zip"
 M=$D/motor
 mkdir -p "$M/lib" "$M/include" "$M/recomp" "$M/python" "$D/licencias"
 
-cp "build/native/MK Unchained.exe" "$SDL/x86_64-w64-mingw32/bin/SDL2.dll" tools/release/LEEME.txt "$D"
+cp "build/native/MK Unchained.exe" "$SDL/x86_64-w64-mingw32/bin/SDL2.dll" tools/release/LEEME.txt recomplauncher.json "$D"
 cp launcher/instalar.py "$M"
 cp recomp/*.py recomp/nids.json "$M/recomp"
 cp runtime/recomp.h runtime/func_table.h "$M/include"

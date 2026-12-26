@@ -1099,6 +1099,43 @@ static void frame() {
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 
+// Without a window, for RecompLauncher (recomplauncher.json):
+//   --prepare --game=<iso>   builds the game; prints "progress <0-1> <text>", or "wrong-input game <reason>"
+//   --play --game=<iso>      runs it until it closes and returns its exit code
+static int run_cli(bool prepare, const std::wstring &iso) {
+    auto say = [](const std::string &s) { printf("%s\n", s.c_str()), fflush(stdout); };
+    if (!iso.empty() && to_utf8(iso) != g_state.iso) g_state.iso = to_utf8(iso), remember();
+    g_disc = probe_disc(from_utf8(g_state.iso));
+    if (!g_disc.ok) {
+        std::string found = g_disc.id.empty() ? "" : " This one is " + g_disc.id + " v" + g_disc.version + ".";
+        say("wrong-input game It has to be an unmodified .iso of Mortal Kombat: Unchained, USA, ULUS-10102 v1.03." + found);
+        return 2;
+    }
+    if (prepare) {
+        if (g_installed) return say("progress 1 Already built"), 0;
+        install();
+        if (!g_inst) return say(g_toast), 1;
+        for (int last = -1; g_inst; Sleep(100)) {
+            install_poll();
+            if (g_inst && g_inst_pct != last) {
+                char line[64];
+                snprintf(line, sizeof line, "progress %.2f Building the game", (last = g_inst_pct) / 100.);
+                say(line);
+            }
+        }
+        if (!g_installed) return say(g_crash), 1;
+        return say("progress 1 Ready to play"), 0;
+    }
+    play();
+    if (!g_game) return say(g_toast), 1;
+    WaitForSingleObject(g_game, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(g_game, &code);
+    game_ended();
+    if (code) say(g_crash);
+    return (int)code;
+}
+
 static bool find_repo() {
     wchar_t self[2048];
     GetModuleFileNameW(nullptr, self, 2048);
@@ -1122,7 +1159,11 @@ int main(int argc, char **argv) {
     // --acceso <folder>: only create the shortcut there
     if (argc > 2 && !strcmp(argv[1], "--acceso")) return make_shortcut(fs::path(argv[2])).empty() ? 0 : 1;
     const char *shot = getenv("LAUNCHER_SHOT");  // "page:file.png[:WxH]": draw that page without a window and leave
-    if (!shot) {  // a second launcher brings the first one forward
+    int wargc = 0;
+    wchar_t **wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);  // argv cannot hold every path
+    bool prepare = argc > 1 && !strcmp(argv[1], "--prepare"), cli = prepare || (argc > 1 && !strcmp(argv[1], "--play"));
+    std::wstring cli_iso = cli && wargc > 2 && !wcsncmp(wargv[2], L"--game=", 7) ? wargv[2] + 7 : L"";
+    if (!shot && !cli) {  // a second launcher brings the first one forward
         CreateMutexW(nullptr, FALSE, L"Local\\mku-recomp-launcher");
         if (GetLastError() == ERROR_ALREADY_EXISTS) {
             HWND w = FindWindowW(L"SDL_app", L"Mortal Kombat: Unchained");
@@ -1147,6 +1188,12 @@ int main(int argc, char **argv) {
     if (ec) {
         MessageBoxW(nullptr, (L"No se puede usar la carpeta " + g_run.wstring()).c_str(), L"MK Unchained", MB_ICONERROR);
         return 1;
+    }
+
+    if (cli) {
+        load_state("launcher.cfg", g_state);
+        check_installed();
+        return run_cli(prepare, cli_iso);
     }
 
     SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");

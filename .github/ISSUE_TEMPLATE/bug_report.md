@@ -1,21 +1,20 @@
 ---
-name: Bug report
-about: Something wrong in the game or the runtime
+name: Reportar un problema / Report a problem
+about: El juego se cae, se ve mal, no instala o algo no funciona. / A crash, a glitch, or a failed install.
 title: ""
 labels: bug
 ---
 
-**Never attach or link game files, dumps, builds or anything derived from the game.**
+**No adjuntes el ISO, `mku.exe`, `image.bin` ni nada sacado del juego. / Never attach game files or builds.**
 
-**What happens**
+**Qué pasa / What happens**
 
-**Where** (menu, mode, stage, characters; steps to get there)
+**Dónde** (menú, modo, escenario, personajes; cómo llegar) **/ Where**
 
-**Setup**
-- Native or browser:
-- OS:
-- Browser and version:
-- CPU and GPU:
-- Monitor refresh rate:
-- Renderer and scale (F1 → Video):
-- Game fps and display fps during the problem (F2):
+**Tu equipo / Setup**
+- Versión del ZIP / Version:
+- Windows, procesador y gráfica / Windows, CPU and GPU:
+- Renderer y escala (F1 → Video) / Renderer and scale:
+- FPS durante el problema (F2) / FPS during the problem:
+
+**Detalle del error**: usa "Copiar detalle" en la ventana de error, o pega el final de `datos/jugar.log` (o `datos/instalar.log` si falló la instalación).

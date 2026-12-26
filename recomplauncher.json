@@ -1,0 +1,32 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Mortal Kombat: Unchained",
+  "repo": "MatiasSeb/mk-u-recomped",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Mortal Kombat: Unchained (PSP, USA, ULUS-10102 v1.03)",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "ids": ["ULUS-10102"] },
+      "help": "Your own dump as an unmodified .iso. Compressed copies (.cso, .chd) and other regions won't work.",
+      "dumps": [{ "name": "USA v1.03", "size": 1568899072, "crc32": "e17678e0" }]
+    }
+  ],
+  "prepare": {
+    "program": ["MK Unchained.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "done": ["{install}/juego/mku.exe", "{install}/juego/version.txt"],
+    "label": "Building the game from your disc (a few minutes, offline)"
+  },
+  "start": {
+    "program": ["MK Unchained.exe"],
+    "args": ["--play", "--game={input:game}"],
+    "opens": "game"
+  },
+  "saves": ["{install}/datos/ms0/PSP/SAVEDATA"],
+  "system": {
+    "windows": { "version": "10", "graphics": { "opengl": "3.3" } }
+  }
+}
