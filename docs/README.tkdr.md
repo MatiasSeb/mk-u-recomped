@@ -5,7 +5,7 @@
 *Tekken: Dark Resurrection* (PSP) recompiled to run natively and in the browser,
 at 60 fps and up to 4× resolution, with whatever controller you have.
 
-![Lili vs King, 2× internal resolution](media/fight.webp)
+![Lili vs King, 2× internal resolution](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/fight.webp)
 
 The game's MIPS executable is translated ahead of time (to C for native builds,
 or straight to WebAssembly **inside your browser**) and runs on a runtime that
@@ -20,12 +20,12 @@ reimplements the PSP's system libraries. No CPU emulation.
 
 | | |
 |---|---|
-| ![Title screen at 4×](media/title.jpg) | ![Character select at 4×](media/select.jpg) |
-| ![Fight at 4×](media/fight.jpg) | ![Round start at 4×](media/round.jpg) |
+| ![Title screen at 4×](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/title.jpg) | ![Character select at 4×](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/select.jpg) |
+| ![Fight at 4×](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/fight.jpg) | ![Round start at 4×](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/round.jpg) |
 
 <sub>Native build, 4× (1920×1088).</sub>
 
-![Original resolution (left) and 4× (right)](media/compare.jpg)
+![Original resolution (left) and 4× (right)](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/compare.jpg)
 
 <sub>Same frame at the PSP's 480×272 (left) and at 4× (right).</sub>
 
@@ -46,7 +46,7 @@ Unofficial fan project, not affiliated with or endorsed by Bandai Namco or Sony.
 
 ## Play in the browser
 
-![The start page](media/web.jpg)
+![The start page](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/web.jpg)
 
 Open the page, pick or drop a `.zip` with your disc image and EBOOT (or the files
 themselves). The EBOOT is translated into WebAssembly in your browser in about a
@@ -70,12 +70,12 @@ the renderer and texture packs. **F** or double click for full screen.
 
 | | |
 |---|---|
-| ![Input settings](media/settings-input.jpg) | ![Video settings](media/settings-video.jpg) |
+| ![Input settings](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/settings-input.jpg) | ![Video settings](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/settings-video.jpg) |
 
 On phones and tablets the page goes full screen with touch controls (d-pad, face
 buttons, L/R, Start/Select, ≡ for settings), in landscape or portrait.
 
-![Touch controls on a phone](media/touch.jpg)
+![Touch controls on a phone](https://github.com/gasparegas/tkdr-recomp/raw/main/docs/media/touch.jpg)
 
 ## Build
 
