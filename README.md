@@ -7,6 +7,20 @@ Derivado de [tkdr-recomp](https://github.com/gasparegas/tkdr-recomp) (MIT), cuyo
 **No hay datos del juego en este repositorio, ni debe haberlos**: ni ISO, ni ejecutable, ni el C
 traducido (`build/gen/`), ni binarios compilados con él.
 
+## Jugar
+
+Necesitas tu propio ISO del juego (USA, ULUS-10102 v1.03), Windows 10 u 11 de 64 bits y una gráfica con OpenGL 3.3.
+
+1. Baja `MK-Unchained-Recomp-v…-windows-x64.zip` de Releases y descomprímelo **entero** en una carpeta tuya.
+2. Abre `MK Unchained.exe`. Si sale SmartScreen: *Más información > Ejecutar de todas formas* (no tiene firma digital).
+3. **Elegir ISO...**, **INSTALAR** y **JUGAR**.
+
+No hay que instalar nada más ni hace falta internet: el ZIP trae un compilador recortado y el juego se arma en tu PC, a
+partir de tu disco, una sola vez. Las partidas quedan en `datos/`. Para actualizar, descomprime la versión nueva encima.
+
+*English: you need your own ISO (USA, ULUS-10102 v1.03). Unzip the release, open `MK Unchained.exe`, choose the ISO, press
+INSTALAR (builds the game on your PC, offline) and then JUGAR.*
+
 ## Compilar (Git Bash)
 
     tools/build_win.sh <ruta a PSP_GAME/SYSDIR/BOOT.BIN>   # la primera vez
@@ -16,9 +30,9 @@ Descarga SDL2 y FFmpeg, traduce el ejecutable, corre los tests y deja `build/nat
 `build/native/MK Unchained.exe`. Requisitos en la cabecera del script.
 `BOOT.BIN` se saca de tu propio ISO con 7-Zip u otro programa que abra imágenes ISO.
 
-## Jugar
+## Jugar desde el repositorio
 
-Abre `MK Unchained.exe`. Busca el ISO en `game/` (aquí o en la carpeta de arriba) y comprueba que sea la versión correcta.
+Abre `build/native/MK Unchained.exe`. Busca el ISO en `game/` (aquí o en la carpeta de arriba) y comprueba que sea la versión correcta.
 Tiene que quedarse en `build/native`; para abrirlo desde otro lugar, *Disco y ayuda > Crear en el escritorio* hace un acceso directo.
 
 - Mientras se juega se oculta, y vuelve al cerrar el juego. Si el juego falla, muestra el final del registro (`run/jugar.log`).
@@ -27,6 +41,14 @@ Tiene que quedarse en `build/native`; para abrirlo desde otro lugar, *Disco y ay
 - El fondo y el logo se leen del ISO al abrir; no hay arte del juego en el repositorio. El ícono es propio (`launcher/icon.py`).
 
 Sin launcher: `mku.exe build/gen/image.bin <juego.iso>`; usa `ms0/` del directorio actual.
+
+## Preparar el ZIP
+
+    tools/package_win.sh    # después de build_win.sh; deja dist/MK-Unchained-Recomp-v<VERSION>-windows-x64.zip
+
+Lleva el launcher, el runtime ya compilado (`motor/lib`), el traductor, y clang y Python recortados. `launcher/instalar.py` hace
+el resto en el PC del jugador. **Solo se publica ese ZIP**: `build/` y una carpeta ya instalada contienen código del juego. El
+script se detiene si encuentra archivos del juego o rutas locales, y antes de comprimir prueba el compilador recortado.
 
 ## Controles por defecto
 

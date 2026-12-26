@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <cstdlib>
 #include <cstring>
 
@@ -113,6 +114,9 @@ static Texture disc_texture(const fs::path &iso, const char *name) {
 enum Page { P_HOME, P_VIDEO, P_CONTROLS, P_SAVES, P_TEXTURES, P_GAME, P_COUNT };
 static const char *k_pages[P_COUNT] = {"Inicio", "Imagen y sonido", "Controles", "Partidas", "Texturas", "Disco y ayuda"};
 
+// Handed out as a zip (motor/ next to the launcher) the game is built here from the player's disc, into juego/.
+// In the repository, tools/build_win.sh builds it.
+static bool g_packaged, g_installed;
 static fs::path g_repo, g_run, g_exe, g_image, g_savedata, g_backups, g_textures;
 static SDL_Window *g_win;
 static int g_page;
@@ -125,7 +129,12 @@ static ULONGLONG g_game_start;
 static std::string g_toast;
 static bool g_toast_bad;
 static Uint32 g_toast_until;
+static HANDLE g_inst, g_inst_job, g_inst_out;  // installation under way
+static int g_inst_pct;
+static std::string g_inst_step, g_inst_line, g_inst_log;
 static std::string g_crash;     // details of the last run when it ended badly
+static const char *g_crash_title, *g_crash_help;
+static fs::path g_crash_log;
 static bool g_open_crash;
 static std::vector<SaveInfo> g_saves;
 static std::vector<Backup> g_baks;
@@ -174,8 +183,21 @@ static void load_disc() {
     g_logo = disc_texture(from_utf8(g_state.iso), "PSP_GAME/PIC0.PNG");
 }
 
+static std::string file_text(const fs::path &p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+// A newer motor/ over an older juego/ has to build it again.
+static void check_installed() {
+    std::error_code ec;
+    g_installed = fs::exists(g_exe, ec) && fs::exists(g_image, ec) &&
+                  file_text(g_repo / "juego/version.txt") == file_text(g_repo / "motor/version.txt");
+}
+
 static std::string missing() {
     std::error_code ec;
+    if (g_packaged) return !g_disc.ok ? g_disc.error : g_installed ? "" : "Falta instalar el juego: usa INSTALAR en Inicio.";
     if (!fs::exists(g_exe, ec) || !fs::exists(g_image, ec))
         return "Falta compilar el juego: ejecuta tools/build_win.sh en Git Bash.";
     return g_disc.error;
@@ -254,7 +276,9 @@ static void play() {
     si.dwFlags = STARTF_USESTDHANDLES;
     si.hStdError = si.hStdOutput = log;
     PROCESS_INFORMATION pi = {};
-    std::wstring cmd = L"\"" + g_exe.wstring() + L"\" \"" + g_image.wstring() + L"\" \"" + iso + L"\"";
+    std::error_code ec;
+    std::wstring image = fs::relative(g_image, g_run, ec).wstring();  // no accents from the folder it was unzipped in
+    std::wstring cmd = L"\"" + g_exe.wstring() + L"\" \"" + image + L"\" \"" + iso + L"\"";
     BOOL ok = CreateProcessW(g_exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, g_run.c_str(), &si, &pi);
     DWORD err = GetLastError();
     if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
@@ -281,11 +305,112 @@ static void game_ended() {
         char head[64];
         snprintf(head, sizeof head, "Código de salida: %lu\n\n", code);
         g_crash = head + log_tail(g_run / "jugar.log", 14);
+        g_crash_title = "El juego se cerró por un error";
+        g_crash_help = "Lo último que guardaste sigue ahí. Si se repite en el mismo lugar, copia este detalle.";
+        g_crash_log = g_run / "jugar.log";
         g_open_crash = true;
     }
     SDL_ShowWindow(g_win);
     SDL_RaiseWindow(g_win);
     g_mute_input = true;
+}
+
+// ---------------------------------------------------------------- building the game from the disc
+
+static void install_cancel() {
+    TerminateJobObject(g_inst_job, 1);  // Python and every compiler it started; wait for all, they hold files in armando/
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION left = {};
+    for (int i = 0; i < 250; i++, Sleep(20))
+        if (!QueryInformationJobObject(g_inst_job, JobObjectBasicAccountingInformation, &left, sizeof left, nullptr) || !left.ActiveProcesses) break;
+    CloseHandle(g_inst_job);
+    CloseHandle(g_inst);
+    CloseHandle(g_inst_out);
+    g_inst = nullptr;
+    std::error_code ec;
+    for (int i = 0; i < 100; i++, Sleep(20)) {  // Windows lets go of the files of an ended process a moment later
+        fs::remove_all(g_repo / "juego/armando", ec);
+        if (!ec) break;
+    }
+}
+
+static void install() {
+    if (game_running()) return toast("Cierra el juego antes de instalar.", true);
+    fs::path out = g_repo / "juego", tmp = out / "armando", boot = tmp / "BOOT.BIN";
+    std::error_code ec;
+    fs::remove_all(tmp, ec);
+    fs::create_directories(tmp, ec);
+    if (ec) return toast("No se puede escribir en " + to_utf8(g_repo) + ". Mueve la carpeta del juego a otro lugar, por ejemplo Documentos.", true);
+    if (fs::space(out, ec).available < 400ull << 20) return toast("Falta espacio en el disco: se necesitan 400 MB libres.", true);
+    std::vector<uint8_t> data;
+    if (!read_iso_file(from_utf8(g_state.iso), "PSP_GAME/SYSDIR/BOOT.BIN", data)) return toast("No se pudo leer el ISO.", true);
+    std::ofstream f(boot, std::ios::binary);
+    f.write((const char *)data.data(), (std::streamsize)data.size());
+    f.close();
+    if (!f) return toast("No se pudo copiar el ejecutable del disco.", true);
+
+    SECURITY_ATTRIBUTES sa = {sizeof sa, nullptr, TRUE};
+    HANDLE w = nullptr;
+    if (!CreatePipe(&g_inst_out, &w, &sa, 1 << 16)) return toast("No se pudo iniciar la instalación: " + win_error(GetLastError()), true);
+    SetHandleInformation(g_inst_out, HANDLE_FLAG_INHERIT, 0);
+    g_inst_job = CreateJobObjectW(nullptr, nullptr);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {};
+    li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    SetInformationJobObject(g_inst_job, JobObjectExtendedLimitInformation, &li, sizeof li);
+    STARTUPINFOW si = {};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = si.hStdError = w;
+    PROCESS_INFORMATION pi = {};
+    fs::path py = g_repo / "motor/python/python.exe";
+    py.make_preferred();
+    std::wstring cmd = L"\"" + py.wstring() + L"\" \"" + (g_repo / "motor/instalar.py").wstring() + L"\" \"" + boot.wstring() + L"\" \"" + out.wstring() + L"\"";
+    BOOL ok = CreateProcessW(py.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, out.c_str(), &si, &pi);
+    DWORD err = GetLastError();
+    CloseHandle(w);
+    if (!ok) {
+        CloseHandle(g_inst_out);
+        CloseHandle(g_inst_job);
+        return toast("No se pudo iniciar la instalación: " + win_error(err), true);
+    }
+    AssignProcessToJobObject(g_inst_job, pi.hProcess);
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+    g_inst = pi.hProcess;
+    g_inst_pct = 0;
+    g_inst_step = "Preparando...";
+    g_inst_line.clear();
+    g_inst_log.clear();
+    g_page = P_HOME;
+}
+
+static void install_poll() {
+    bool ended = WaitForSingleObject(g_inst, 0) == WAIT_OBJECT_0;  // before reading: nothing is written after it
+    char buf[4096];
+    DWORD have = 0, n = 0;
+    while (PeekNamedPipe(g_inst_out, nullptr, 0, nullptr, &have, nullptr) && have && ReadFile(g_inst_out, buf, sizeof buf, &n, nullptr) && n)
+        for (DWORD i = 0; i < n; i++) {
+            if (buf[i] == '\r') continue;
+            if (buf[i] != '\n') {
+                g_inst_line += buf[i];
+                continue;
+            }
+            int pct, at = 0;
+            if (sscanf(g_inst_line.c_str(), "%d %n", &pct, &at) == 1 && at) g_inst_pct = pct, g_inst_step = g_inst_line.substr(at);
+            g_inst_log += g_inst_line + "\n";
+            g_inst_line.clear();
+        }
+    if (!ended) return;
+    DWORD code = 1;
+    GetExitCodeProcess(g_inst, &code);
+    install_cancel();
+    std::ofstream(g_run / "instalar.log", std::ios::binary) << g_inst_log << g_inst_line;
+    check_installed();
+    if (!code && g_installed) return toast("Listo: ya puedes jugar.");
+    g_crash = log_tail(g_run / "instalar.log", 30);
+    g_crash_title = "No se pudo instalar el juego";
+    g_crash_help = "Prueba otra vez. Si el antivirus bloqueó algo, permite la carpeta del juego. Si se repite, copia este detalle.";
+    g_crash_log = g_run / "instalar.log";
+    g_open_crash = true;
 }
 
 static std::string make_shortcut(const fs::path &dir) {
@@ -417,14 +542,28 @@ static void page_home() {
         ImGui::PopFont();
     }
     std::string why = missing();
-    if (why.empty()) {
+    if (g_inst) {
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, k_gold);
+        ImGui::ProgressBar(g_inst_pct / 100.f, ImVec2(420 * ui, 26 * ui), "");
+        ImGui::PopStyleColor();
+        ImGui::Text("%d%%   %s", g_inst_pct, g_inst_step.c_str());
+        small_text("Puedes seguir usando el PC. Mientras, revisa los controles o la imagen.");
+        if (ImGui::Button("Cancelar")) install_cancel();
+    } else if (g_packaged && g_disc.ok && !g_installed) {
+        std::error_code ec;
+        if (gold_button(fs::exists(g_exe, ec) ? "ACTUALIZAR" : "INSTALAR", ImVec2(300 * ui, 62 * ui), f_big)) install();
+        ImGui::SetItemDefaultFocus();
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 480 * ui);
+        ImGui::TextUnformatted("Tu disco es el correcto. El juego se arma en tu PC a partir de él: toma unos minutos y se hace una sola vez.");
+        ImGui::PopTextWrapPos();
+    } else if (why.empty()) {
         if (gold_button("JUGAR", ImVec2(300 * ui, 62 * ui), f_big)) play();
         ImGui::SetItemDefaultFocus();
         ImGui::Dummy(ImVec2(0, 2 * ui));
         ImGui::TextUnformatted(played_text().c_str());
         if (!g_saves.empty()) small_text(("Partida guardada: " + when_text((long long)g_saves[0].when)).c_str());
     } else {
-        ImGui::PushStyleColor(ImGuiCol_Text, k_warn);
+        ImGui::PushStyleColor(ImGuiCol_Text, g_state.iso.empty() ? k_text : k_warn);
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 480 * ui);
         ImGui::TextUnformatted(why.c_str());
         ImGui::PopTextWrapPos();
@@ -828,16 +967,16 @@ static void popups() {
     if (g_open_crash) ImGui::OpenPopup("fallo"), g_open_crash = false;
     if (begin_modal("fallo", 760)) {
         ImGui::PushFont(f_head);
-        ImGui::TextUnformatted("El juego se cerró por un error");
+        ImGui::TextUnformatted(g_crash_title);
         ImGui::PopFont();
-        ImGui::TextWrapped("Lo último que guardaste sigue ahí. Si se repite en el mismo lugar, copia este detalle.");
+        ImGui::TextWrapped("%s", g_crash_help);
         ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0, 0, 0, 0.45f));
         if (ImGui::BeginChild("d", ImVec2(0, 230 * ui), ImGuiChildFlags_AlwaysUseWindowPadding)) small_text(g_crash.c_str());
         ImGui::EndChild();
         ImGui::PopStyleColor();
         if (ImGui::Button("Copiar detalle")) SDL_SetClipboardText(g_crash.c_str()), toast("Detalle copiado");
         ImGui::SameLine();
-        if (ImGui::Button("Ver registro")) open_path(g_run / "jugar.log");
+        if (ImGui::Button("Ver registro")) open_path(g_crash_log);
         ImGui::SameLine();
         if (gold_button("Cerrar", ImVec2(120 * ui, 0), f_body) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
         ImGui::SetItemDefaultFocus();
@@ -880,7 +1019,7 @@ static void draw() {
     }
     ImGui::PopStyleVar(2);
     if (!g_devices.empty()) small_text("Mando: LB / RB cambian de sección, Start juega.");
-    if (g_page != P_HOME && missing().empty()) {
+    if (g_page != P_HOME && !g_inst && missing().empty()) {
         ImGui::SetCursorPosY(S.y - 70 * ui);
         if (gold_button("JUGAR", ImVec2(-1, 48 * ui), f_head)) play();
     }
@@ -944,6 +1083,7 @@ static void frame() {
         if (WaitForSingleObject(g_game, 0) == WAIT_OBJECT_0) game_ended();
         return;
     }
+    if (g_inst) install_poll();
     if (g_mute_input || g_cap_action >= 0) io.ConfigFlags &= ~(ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard);
     else io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad | ImGuiConfigFlags_NavEnableKeyboard;
     ImGui_ImplOpenGL3_NewFrame();
@@ -963,6 +1103,8 @@ static bool find_repo() {
     wchar_t self[2048];
     GetModuleFileNameW(nullptr, self, 2048);
     std::error_code ec;
+    g_repo = fs::path(self).parent_path();
+    if ((g_packaged = fs::exists(g_repo / "motor/instalar.py", ec))) return true;
     for (fs::path p = fs::path(self).parent_path(); p.has_relative_path(); p = p.parent_path())
         if (fs::exists(p / "launcher" / "core.h", ec)) {
             g_repo = p;
@@ -973,7 +1115,7 @@ static bool find_repo() {
 
 int main(int argc, char **argv) {
     if (!find_repo()) {
-        MessageBoxW(nullptr, L"El launcher tiene que quedarse dentro de la carpeta mku-recomp (build\\native).\n"
+        MessageBoxW(nullptr, L"Faltan archivos al lado de MK Unchained.exe. Descomprime el ZIP completo y ábrelo desde esa carpeta.\n"
                              L"Para abrirlo desde otro lugar, usa un acceso directo.", L"MK Unchained", MB_ICONERROR);
         return 1;
     }
@@ -991,9 +1133,9 @@ int main(int argc, char **argv) {
             return 0;
         }
     }
-    g_run = getenv("LAUNCHER_RUN") ? fs::path(getenv("LAUNCHER_RUN")) : g_repo / "run";  // tests use another folder
-    g_exe = g_repo / "build/native/mku.exe";
-    g_image = g_repo / "build/gen/image.bin";
+    g_run = getenv("LAUNCHER_RUN") ? fs::path(getenv("LAUNCHER_RUN")) : g_repo / (g_packaged ? "datos" : "run");  // tests use another folder
+    g_exe = g_repo / (g_packaged ? "juego/mku.exe" : "build/native/mku.exe");
+    g_image = g_repo / (g_packaged ? "juego/image.bin" : "build/gen/image.bin");
     g_exe.make_preferred();
     g_image.make_preferred();
     g_savedata = g_run / "ms0" / "PSP" / "SAVEDATA";
@@ -1047,13 +1189,14 @@ int main(int argc, char **argv) {
 
     load_state("launcher.cfg", g_state);
     if (g_state.iso.empty())
-        for (const fs::path &dir : {g_repo.parent_path() / "game", g_repo / "game"})
+        for (const fs::path &dir : {g_repo.parent_path() / "game", g_repo / "game", g_repo})
             for (const auto &e : fs::directory_iterator(dir, ec))
                 if (g_state.iso.empty() && !_wcsicmp(e.path().extension().c_str(), L".iso")) g_state.iso = to_utf8(e.path().wstring());
     settings_load(&g_set, SETTINGS_FILE);
     input_load();
     refresh_saves();
     load_disc();
+    if (g_packaged) check_installed();
 
     if (shot) {
         for (int i = 0; i < 8; i++) frame();
@@ -1068,5 +1211,6 @@ int main(int argc, char **argv) {
         frame();
         if (!g_game) SDL_GL_SwapWindow(g_win);
     }
+    if (g_inst) install_cancel();
     return 0;
 }

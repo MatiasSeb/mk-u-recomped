@@ -90,7 +90,7 @@ Disc probe_disc(const fs::path &iso) {
     std::vector<uint8_t> d;
     std::error_code ec;
     if (iso.empty() || !fs::is_regular_file(iso, ec)) {
-        r.error = iso.empty() ? "Elige el ISO de tu juego." : "No encuentro el ISO: " + to_utf8(iso);
+        r.error = iso.empty() ? "Elige el ISO de tu copia del juego: PSP, versión USA (ULUS-10102 v1.03)." : "No encuentro el ISO: " + to_utf8(iso);
         return r;
     }
     if (!read_iso_file(iso, "PSP_GAME/PARAM.SFO", d)) {

@@ -1,0 +1,26 @@
+MORTAL KOMBAT: UNCHAINED PARA WINDOWS (no oficial)
+
+Necesitas tu propia copia del juego de PSP en un archivo ISO: la version USA, ULUS-10102 v1.03.
+Este ZIP no trae el juego ni ninguna parte de el.
+
+COMO JUGAR
+ 1. Descomprime TODO el ZIP en una carpeta tuya, por ejemplo Documentos. No lo abras desde dentro del ZIP.
+ 2. Abre "MK Unchained.exe". Si Windows dice que protegio tu PC: Mas informacion > Ejecutar de todas formas.
+    (Sale porque el programa no tiene firma digital.)
+ 3. Elegir ISO... y busca tu archivo.
+ 4. INSTALAR. El juego se arma en tu PC a partir de tu disco. Se hace una sola vez y no usa internet.
+ 5. JUGAR.
+
+No hay que instalar nada mas. Hace falta Windows 10 u 11 de 64 bits y una tarjeta grafica con OpenGL 3.3.
+
+DENTRO DEL JUEGO: F1 ajustes, F11 pantalla completa, F2 FPS, Esc cierra el juego sin preguntar.
+Los controles de teclado y mando se cambian en el launcher.
+
+TUS PARTIDAS estan en la carpeta "datos". Para actualizar, descomprime la version nueva encima de la misma
+carpeta: se conservan, y el launcher ofrece ACTUALIZAR.
+
+--------------------------------------------------------------------------------------------------------------
+
+ENGLISH: you need your own ISO of the PSP game (USA, ULUS-10102 v1.03); nothing of it is included.
+Unzip everything, open "MK Unchained.exe", choose your ISO (Elegir ISO), press INSTALAR to build the game on your PC
+from your disc (once, offline), then JUGAR to play.

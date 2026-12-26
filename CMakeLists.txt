@@ -6,6 +6,8 @@ if(WIN32)
     add_compile_definitions(_POSIX_C_SOURCE=200809L _FILE_OFFSET_BITS=64 SDL_MAIN_HANDLED __USE_MINGW_ANSI_STDIO=1)
     set(WIN_COMPAT -include ${CMAKE_SOURCE_DIR}/runtime/win/compat.h)
     link_libraries(-static)
+    # no folder of whoever builds it inside what is handed out (assert prints __FILE__)
+    add_compile_options(-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=)
 endif()
 set(CMAKE_CXX_STANDARD 17)
 

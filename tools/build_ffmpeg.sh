@@ -24,7 +24,10 @@ build() {  # $1 = name, rest = extra configure args
   name=$1; shift
   [ -f "$DIR/$name/lib/libavcodec.a" ] && return
   rm -rf "$DIR/build-$name" && mkdir -p "$DIR/build-$name" && cd "$DIR/build-$name"
-  "$@" ../ffmpeg-$VER/configure --prefix="$DIR/$name" $COMMON $EXTRA
+  # relative: FFmpeg keeps its configure line inside the library
+  "$@" ../ffmpeg-$VER/configure --prefix="../$name" $COMMON $EXTRA
+  # nor in the file names of its asserts
+  echo "CFLAGS+=-ffile-prefix-map=$(cygpath -m "$DIR" 2>/dev/null || echo "$DIR")/=" >> ffbuild/config.mak
   make -j8 >/dev/null && make install >/dev/null
   cd "$DIR"
 }

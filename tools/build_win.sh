@@ -59,3 +59,4 @@ cmake -S . -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_R
   -DSDL2_DIR="$SDL2_DIR" >/dev/null
 ninja -C build/native
 echo "ready: build/native/MK Unchained.exe"
+echo "to hand it out: tools/package_win.sh"

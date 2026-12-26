@@ -11,6 +11,7 @@ game/
 .DS_Store
 __pycache__/
 build/
+dist/
 .claude/
 third_party/ffmpeg/
 
