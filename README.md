@@ -14,6 +14,7 @@ traducido (`build/gen/`), ni binarios compilados con él.
 
 Descarga SDL2 y FFmpeg, traduce el ejecutable, corre los tests y deja `build/native/mku.exe` y el launcher,
 `build/native/MK Unchained.exe`. Requisitos en la cabecera del script.
+`BOOT.BIN` se saca de tu propio ISO con 7-Zip u otro programa que abra imágenes ISO.
 
 ## Jugar
 

@@ -39,7 +39,7 @@ fi
 
 # 3. FFmpeg (H.264 only)
 if [ ! -f third_party/ffmpeg/native/lib/libavcodec.a ]; then
-  "$MSYS/usr/bin/sh.exe" -c "PATH='$(cd "$(dirname "$(command -v clang)")" && pwd)':/usr/bin TARGETS=windows '$ROOT/tools/build_ffmpeg.sh'"
+  "$MSYS/usr/bin/sh.exe" -c "PATH='$(cd "$(dirname "$(command -v clang)")" && pwd)':/usr/bin TARGETS=windows '$(cygpath -m "$ROOT")/tools/build_ffmpeg.sh'"
 fi
 
 # 4. tests (no game needed), then the game
