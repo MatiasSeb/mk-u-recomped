@@ -125,6 +125,13 @@ int main() {
     s.fullscreen = 1, s.volume = 35;
     Settings r = SETTINGS_DEFAULTS;
     check(settings_save(&s, "new.cfg"), "settings saved");
+    {
+        std::ifstream f("new.cfg");  // RecompLauncher edits it line by line
+        std::string l;
+        int lines = 0;
+        for (; std::getline(f, l); lines++) check(l.find(' ') == l.npos && l.find('=') != l.npos, "one key=value per line");
+        check(lines == 7, "every setting has its line");
+    }
     settings_load(&r, "new.cfg");
     check(!memcmp(&r, &s, sizeof r), "settings read back");
 

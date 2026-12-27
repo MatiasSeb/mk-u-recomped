@@ -53,7 +53,7 @@ script se detiene si encuentra archivos del juego o rutas locales, y antes de co
 ## RecompLauncher
 
 El ZIP trae `recomplauncher.json`, con el que [RecompLauncher](https://recomplauncher.com) pide el ISO, arma el juego, lo abre y
-respalda las partidas. Usa dos modos sin ventana del launcher:
+guarda sus ajustes (video y sonido, en `datos/ms0/tkdr-video.cfg`) y respalda las partidas. Usa dos modos sin ventana del launcher:
 
 - `"MK Unchained.exe" --prepare --game=<iso>`: arma el juego. Imprime `progress <0-1> <texto>`, o `wrong-input game <motivo>`.
 - `"MK Unchained.exe" --play --game=<iso>`: abre el juego y termina con su código de salida.

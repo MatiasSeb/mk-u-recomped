@@ -1,4 +1,5 @@
-// Picture and sound settings, shared by the game (F1) and the launcher: "key=value" words in ms0/tkdr-video.cfg.
+// Picture and sound settings, shared by the game (F1) and the launcher: one key=value per line in ms0/tkdr-video.cfg,
+// which RecompLauncher edits too (recomplauncher.json). Files from v0.1.0 hold everything in one line.
 #pragma once
 #include <stdio.h>
 #include <string.h>
@@ -42,7 +43,7 @@ static inline void settings_load(Settings *s, const char *path) {
 static inline int settings_save(const Settings *s, const char *path) {
     FILE *f = fopen(path, "w");
     if (!f) return 0;
-    fprintf(f, "scale=%d gpu=%d fullscreen=%d display=%d width=%d volume=%d fps=%d\n", s->scale, s->gpu, s->fullscreen,
+    fprintf(f, "scale=%d\ngpu=%d\nfullscreen=%d\ndisplay=%d\nwidth=%d\nvolume=%d\nfps=%d\n", s->scale, s->gpu, s->fullscreen,
             s->display, s->width, s->volume, s->fps);
     return fclose(f) == 0;
 }

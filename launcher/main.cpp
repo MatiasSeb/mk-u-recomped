@@ -1112,6 +1112,9 @@ static int run_cli(bool prepare, const std::wstring &iso) {
         return 2;
     }
     if (prepare) {
+        std::error_code ec;
+        settings_load(&g_set, SETTINGS_FILE);
+        if (fs::exists(SETTINGS_FILE, ec)) settings_save(&g_set, SETTINGS_FILE);  // v0.1.0's single line, which it cannot edit
         if (g_installed) return say("progress 1 Already built"), 0;
         install();
         if (!g_inst) return say(g_toast), 1;

@@ -25,6 +25,66 @@
     "args": ["--play", "--game={input:game}"],
     "opens": "game"
   },
+  "config": [{ "format": "ini", "file": [{ "path": "{install}/datos/ms0/tkdr-video.cfg" }] }],
+  "settings": [
+    {
+      "id": "resolution", "label": "Resolution", "group": "Video",
+      "help": "What the game draws at. 480x272 is the PSP's own.",
+      "choices": [
+        { "label": "480x272", "set": { "scale": "1" } },
+        { "label": "960x544", "set": { "scale": "2" } },
+        { "label": "1440x816", "set": { "scale": "3" } },
+        { "label": "1920x1088", "set": { "scale": "4" } }
+      ],
+      "defaults": { "scale": "1" }
+    },
+    {
+      "id": "fullscreen", "label": "Fullscreen", "group": "Video",
+      "help": "F11 also changes it while you play.",
+      "choices": [
+        { "label": "Off", "set": { "fullscreen": "0" } },
+        { "label": "On", "set": { "fullscreen": "1" } }
+      ],
+      "defaults": { "fullscreen": "0" }
+    },
+    {
+      "id": "window", "label": "Window Size", "group": "Video",
+      "when": { "fullscreen": "0" },
+      "choices": [
+        { "label": "480x272", "set": { "width": "480" } },
+        { "label": "960x544", "set": { "width": "960" } },
+        { "label": "1280x725", "set": { "width": "1280" } },
+        { "label": "1440x816", "set": { "width": "1440" } },
+        { "label": "1600x906", "set": { "width": "1600" } },
+        { "label": "1920x1088", "set": { "width": "1920" } },
+        { "label": "2560x1450", "set": { "width": "2560" } }
+      ],
+      "defaults": { "width": "960" }
+    },
+    {
+      "id": "fps", "label": "Show FPS", "group": "Video",
+      "help": "Fights run at 50 and Konquest at 60, like the original.",
+      "choices": [
+        { "label": "Off", "set": { "fps": "0" } },
+        { "label": "On", "set": { "fps": "1" } }
+      ],
+      "defaults": { "fps": "0" }
+    },
+    {
+      "id": "renderer", "label": "Renderer", "group": "Video", "advanced": true,
+      "help": "Use the processor only if the picture looks wrong.",
+      "choices": [
+        { "label": "Graphics card (OpenGL)", "set": { "gpu": "1" } },
+        { "label": "Processor", "set": { "gpu": "0" } }
+      ],
+      "defaults": { "gpu": "1" }
+    },
+    {
+      "id": "volume", "label": "Volume", "group": "Sound",
+      "slider": { "key": "volume", "min": 0, "max": 100, "step": 5, "format": "%d" },
+      "defaults": { "volume": "100" }
+    }
+  ],
   "saves": ["{install}/datos/ms0/PSP/SAVEDATA"],
   "system": {
     "windows": { "version": "10", "graphics": { "opengl": "3.3" } }
