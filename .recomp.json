@@ -1,0 +1,14 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Mortal Kombat: Unchained",
+  "project": "Mortal Kombat: Unchained Recomped",
+  "system": "PSP",
+  "type": "recomp",
+  "status": "released",
+  "targets": ["Windows"],
+  "original": {"region": "USA", "revision": "1.03", "serial": "ULUS-10102", "crc32": "e17678e0", "size": 1568899072},
+  "launchers": [{"path": "recomplauncher.json"}],
+  "links": [
+    {"label": "Based on tkdr-recomp", "url": "https://github.com/gasparegas/tkdr-recomp"}
+  ]
+}
