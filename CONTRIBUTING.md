@@ -20,7 +20,7 @@ fine.
 
 ## Building and testing
 
-See `README.md` to build from your own dump. Useful while working (all in
+See `docs/TECNICO.md` to build from your own dump. Useful while working (all in
 `NOTES.md`):
 
 - `HEADLESS=1 RUN_SECONDS=n INPUT="118:START,118.3:" SHOTS=dir`: scripted runs

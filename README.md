@@ -1,114 +1,79 @@
 # Mortal Kombat: Unchained Recomped
 
-*Mortal Kombat: Unchained* (PSP, ULUS-10102 v1.03) recompilado para correr nativo en Windows.
-Derivado de [tkdr-recomp](https://github.com/gasparegas/tkdr-recomp) (MIT), cuyo README está en
-[docs/README.tkdr.md](docs/README.tkdr.md) y cuyas notas técnicas siguen en [NOTES.md](NOTES.md).
+<a href="https://recomplauncher.com/game/mk-u-recomped"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
-**No hay datos del juego en este repositorio, ni debe haberlos**: ni ISO, ni ejecutable, ni el C
-traducido (`build/gen/`), ni binarios compilados con él.
+Mortal Kombat: Unchained for PSP, statically recompiled to run natively on Windows, with its own launcher and up to 4x resolution (1920x1088). Unofficial.
 
-## Jugar
+**[Download](https://github.com/MatiasSeb/mk-u-recomped/releases/latest)** · [Español](#español) · [Report a problem](https://github.com/MatiasSeb/mk-u-recomped/issues/new/choose) · [Technical guide (Spanish)](https://github.com/MatiasSeb/mk-u-recomped/blob/main/docs/TECNICO.md)
 
-Necesitas tu propio ISO del juego (USA, ULUS-10102 v1.03), Windows 10 u 11 de 64 bits y una gráfica con OpenGL 3.3.
+**No game files here.** You need your own unmodified `.iso` of the USA version (ULUS-10102 v1.03). Other regions and compressed copies (`.cso`, `.chd`) won't work.
 
-1. Baja `MK-Unchained-Recomp-v…-windows-x64.zip` de [Releases](https://github.com/MatiasSeb/mk-u-recomped/releases/latest) y descomprímelo **entero** en una carpeta tuya.
-2. Abre `MK Unchained.exe`. Si sale SmartScreen: *Más información > Ejecutar de todas formas* (no tiene firma digital).
-3. **Elegir ISO...**, **INSTALAR** y **JUGAR**.
+## How to play
 
-No hay que instalar nada más ni hace falta internet: el ZIP trae un compilador recortado y el juego se arma en tu PC, a
-partir de tu disco, una sola vez. Las partidas quedan en `datos/`. Para actualizar, descomprime la versión nueva encima.
+You need 64-bit Windows 10 or 11 and a graphics card with OpenGL 3.3.
 
-*English: you need your own ISO (USA, ULUS-10102 v1.03). Unzip the release, open `MK Unchained.exe`, choose the ISO, press
-INSTALAR (builds the game on your PC, offline) and then JUGAR.*
+**With [RecompLauncher](https://recomplauncher.com/game/mk-u-recomped):** install it, pick your ISO and press Play.
 
-## Compilar (Git Bash)
+**On its own:**
 
-    tools/build_win.sh <ruta a PSP_GAME/SYSDIR/BOOT.BIN>   # la primera vez
-    tools/build_win.sh                                      # después de cambiar código
+1. Download the ZIP from [Releases](https://github.com/MatiasSeb/mk-u-recomped/releases/latest) and unzip **everything** into a folder of yours.
+2. Open `MK Unchained.exe`. If SmartScreen appears, choose *More info > Run anyway*: the program isn't signed.
+3. Press **Elegir ISO...** (choose your ISO), **INSTALAR** (install) and **JUGAR** (play). The launcher is in Spanish.
 
-Descarga SDL2 y FFmpeg, traduce el ejecutable, corre los tests y deja `build/native/mku.exe` y el launcher,
-`build/native/MK Unchained.exe`. Requisitos en la cabecera del script.
-`BOOT.BIN` se saca de tu propio ISO con 7-Zip u otro programa que abra imágenes ISO.
+The game is built on your PC from your own disc, once and offline. There is nothing else to install. Your saves are in the `datos` folder. To update, unzip the new version over the same folder and press **ACTUALIZAR**.
 
-## Jugar desde el repositorio
+## Controls
 
-Abre `build/native/MK Unchained.exe`. Busca el ISO en `game/` (aquí o en la carpeta de arriba) y comprueba que sea la versión correcta.
-Tiene que quedarse en `build/native`; para abrirlo desde otro lugar, *Disco y ayuda > Crear en el escritorio* hace un acceso directo.
+All of them can be changed in the launcher.
 
-- Mientras se juega se oculta, y vuelve al cerrar el juego. Si el juego falla, muestra el final del registro (`run/jugar.log`).
-- Las partidas quedan en `run/ms0/`, los respaldos en `run/respaldos/`, las texturas en `run/textures/ULUS10102/`.
-- Imagen, sonido y controles se guardan en los mismos archivos que usa F1 dentro del juego (`run/ms0/tkdr-*.cfg`).
-- El fondo y el logo se leen del ISO al abrir; no hay arte del juego en el repositorio. El ícono es propio (`launcher/icon.py`).
-
-Sin launcher: `mku.exe build/gen/image.bin <juego.iso>`; usa `ms0/` del directorio actual.
-
-## Preparar el ZIP
-
-    tools/package_win.sh    # después de build_win.sh; deja dist/MK-Unchained-Recomp-v<VERSION>-windows-x64.zip
-
-Lleva el launcher, el runtime ya compilado (`motor/lib`), el traductor, y clang y Python recortados. `launcher/instalar.py` hace
-el resto en el PC del jugador. **Solo se publica ese ZIP**: `build/` y una carpeta ya instalada contienen código del juego. El
-script se detiene si encuentra archivos del juego o rutas locales, y antes de comprimir prueba el compilador recortado.
-
-## RecompLauncher
-
-El ZIP trae `recomplauncher.json`, con el que [RecompLauncher](https://recomplauncher.com) pide el ISO, arma el juego, lo abre y
-guarda sus ajustes (video y sonido, en `datos/ms0/tkdr-video.cfg`) y respalda las partidas. Usa dos modos sin ventana del launcher:
-
-- `"MK Unchained.exe" --prepare --game=<iso>`: arma el juego. Imprime `progress <0-1> <texto>`, o `wrong-input game <motivo>`.
-- `"MK Unchained.exe" --play --game=<iso>`: abre el juego y termina con su código de salida.
-
-## Controles por defecto
-
-| PSP | Teclado | Mando |
+| PSP | Keyboard | Gamepad |
 |---|---|---|
-| Stick (caminar en Konquest; también sirve en menús y peleas) | I J K L | stick izquierdo |
-| Cruceta (en Konquest: cámara, mapa e inventario) | flechas | cruceta |
+| Analog stick (walk in Konquest; also menus and fights) | I J K L | left stick |
+| D-pad (camera, map and inventory in Konquest) | arrows | D-pad |
 | ✕ ○ □ △ | X C Z S | A B X Y |
-| L / R | Q / W | LB / RB o gatillos |
-| START / SELECT | Enter / Espacio | Start / Back |
+| L / R | Q / W | LB / RB or triggers |
+| START / SELECT | Enter / Space | Start / Back |
 
-## Qué cambia respecto de tkdr-recomp
+In the game: **F1** settings, **F11** fullscreen, **F2** FPS, **Esc** closes the game without asking.
 
-- `runtime/coro.c`: los "procs" de Midway son corrutinas escritas a mano (0x089E0644-0x089E1210)
-  que cambian de pila; eso no se puede traducir a C, así que cada proc corre en un fiber de
-  Windows. `setjmp`/`longjmp` del juego cruzan fibers.
-- `runtime/interp.c`: el juego genera código MIPS en RAM durante las peleas. Se interpreta.
-- `runtime/win/`: capa de compatibilidad con Windows.
-- HLE: dispositivo crudo `umd0:` (en sectores), `waitType` real en `sceKernelReferThreadStatus`
-  (lo exige la librería de sonido 989snd).
-- `sceDisplaySetFrameBuf` espera al siguiente vblank si ya hubo un cambio de buffer en el actual. Los menús
-  y Konquest avanzan 1/60 s por cuadro sin esperar a nada; sin ese techo iban unas diez veces más rápido.
-- Guardado: el juego no vuelve a consultar el diálogo tras cerrarlo, así que `InitStart` acepta uno
-  ya cerrado; las partidas se escriben aparte y se renombran, y un fallo de disco se informa al juego.
+## Good to know
 
-`coro.c` solo existe para Windows; la versión web y las demás plataformas de tkdr-recomp no
-sirven con este juego.
+- Fights run at 50 FPS, like the original. Menus and Konquest run at 60.
+- Konquest hasn't been played from start to finish yet.
+- PSP ad-hoc multiplayer and texture packs are untested.
 
-## Tests
+## Español
 
-`tests/` no necesita archivos del juego.
+Mortal Kombat: Unchained de PSP, recompilado para correr nativo en Windows, con launcher propio y hasta 4x de resolución (1920x1088). No es oficial.
 
-- `test_interp`: compara el intérprete con lo que genera `recomp/emit.py` para las mismas
-  instrucciones, y con resultados escritos a mano. El generador falla si el emisor soporta una
-  instrucción sin caso de prueba. La VFPU queda fuera: ambos lados usan `vfpu_exec`.
-- `test_savedata`: guardar, cargar, sobrescribir, borrar y fallos de escritura, en una carpeta real.
-- `test_input`: el stick analógico, con un mando virtual de SDL.
-- `test_glr`: el renderer GPU al usar como textura lo que se acaba de dibujar (sombras). Necesita OpenGL 3.3.
-- `test_launcher`: lectura del ISO (también dañado), ajustes viejos y nuevos, respaldos y restauración con fallos.
-- `test_thread`: ningún otro hilo corre mientras el juego tiene las interrupciones apagadas.
-- `test_coro`: yields anidados, muerte de procs (también desde el gancho previo del planificador), fugas de memoria, `longjmp` y usos inválidos.
+**Aquí no hay archivos del juego.** Necesitas tu propio `.iso` sin modificar de la versión USA (ULUS-10102 v1.03). No sirven otras regiones ni copias comprimidas (`.cso`, `.chd`).
 
-`tools/debug/go.sh <nombre> <segundos> INPUT="..."` hace una corrida sin ventana con
-capturas. Cada nombre usa su propia `ms0`, así que no toca las partidas del jugador (`run/ms0`).
-Con `LIVE=.` la corrida además obedece a `python tools/debug/live.py run/<nombre> CROSS:0.15,:1 SUP:2`
-(botones:segundos; `SUP`/`SDOWN`/`SLEFT`/`SRIGHT` son el stick) y deja una captura por argumento.
-`LIVE` también funciona con ventana y GPU (`HIDDEN_WINDOW=1` para no mostrarla).
+### Cómo jugar
 
-El launcher acepta `LAUNCHER_RUN=<carpeta>` para no tocar `run/`, y `LAUNCHER_SHOT="página,archivo.png[,AxB]"` para
-dibujar una sección (0-5) en un PNG sin abrir ventana.
+Necesitas Windows 10 u 11 de 64 bits y una tarjeta gráfica con OpenGL 3.3.
 
-## Notas
+**Con [RecompLauncher](https://recomplauncher.com/game/mk-u-recomped):** instálalo, elige tu ISO y aprieta Jugar.
 
-Las peleas se limitan solas a 50 fps (20000 us por cuadro, cerca de 0x08865490). El juego se salta ese
-limitador cuando la escala de tiempo (0x08D92EBC) vale 1.0, como en los menús y Konquest: ahí va a 60.
+**Por separado:**
+
+1. Baja el ZIP de [Releases](https://github.com/MatiasSeb/mk-u-recomped/releases/latest) y descomprímelo **entero** en una carpeta tuya.
+2. Abre `MK Unchained.exe`. Si sale SmartScreen, elige *Más información > Ejecutar de todas formas*: el programa no tiene firma digital.
+3. Aprieta **Elegir ISO...**, **INSTALAR** y **JUGAR**.
+
+El juego se arma en tu PC a partir de tu disco, una sola vez y sin internet. No hay que instalar nada más. Tus partidas quedan en la carpeta `datos`. Para actualizar, descomprime la versión nueva encima de la misma carpeta y aprieta **ACTUALIZAR**.
+
+### Controles
+
+Son los de la [tabla de arriba](#controls) y se cambian en el launcher. En el juego: **F1** ajustes, **F11** pantalla completa, **F2** FPS, **Esc** cierra el juego sin preguntar.
+
+### Qué debes saber
+
+- Las peleas van a 50 FPS, como en el original. Los menús y Konquest van a 60.
+- Konquest todavía no se ha jugado de principio a fin.
+- El multijugador ad-hoc de PSP y los packs de texturas no están probados.
+
+## Credits and licenses
+
+Based on [tkdr-recomp](https://github.com/gasparegas/tkdr-recomp) by gasparegas. The code of this project is [MIT](https://github.com/MatiasSeb/mk-u-recomped/blob/main/LICENSE). Third-party code keeps its own license: FFmpeg and at3_standalone (LGPL 2.1), Dear ImGui (MIT), SDL2 (zlib) and stb (public domain). The ZIP also carries parts of LLVM and Python, with their licenses in `licencias`.
+
+Mortal Kombat belongs to its owners. This project is not affiliated with them.
